@@ -1,7 +1,7 @@
 services:
   tiebreaker:
     container_name: tiebreaker
-    image: ghcr.io/passivedesign/tiebreaker:0.2.0
+    image: ghcr.io/passivedesign/tiebreaker:0.3.0
     env_file:
       - path: .env
         required: false

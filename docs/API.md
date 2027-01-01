@@ -1,7 +1,7 @@
-# API, version 0.2.0
+# API, version 0.3.0
 
 JSON over HTTP under `/api/v1`. The OpenAPI description is at `/api/openapi.json`.
-`GET /api/health` needs no sign-in and returns `{"status": "ok", "version": "0.2.0"}`.
+`GET /api/health` needs no sign-in and returns `{"status": "ok", "version": "0.3.0"}`.
 
 ## Accounts and sessions
 

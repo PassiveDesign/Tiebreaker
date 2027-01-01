@@ -21,6 +21,8 @@ jobs:
       # A released migration never changes: databases have already run it.
       - name: The first migration is as released
         run: git diff --exit-code v0.1.0 -- server/tiebreaker/migrations/0001_initial.sql
+      - name: The second migration is as released
+        run: git diff --exit-code v0.2.0 -- server/tiebreaker/migrations/0002_history_and_joining.sql
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
