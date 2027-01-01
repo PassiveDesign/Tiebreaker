@@ -22,7 +22,7 @@ from tiebreaker.app import create_app
 from tiebreaker.backups import Backup, BackupError, Backups, verify
 from tiebreaker.config import Settings
 from tiebreaker.db import Database
-from tiebreaker.migrate import migrate
+from tiebreaker.migrate import MIGRATIONS, migrate
 
 AT = "2026-01-01T00:00:00Z"
 
@@ -382,3 +382,76 @@ def test_the_routes_need_sign_in_and_the_header(app: FastAPI) -> None:
         app.state.backups._thread.join()
         said = client.get("/api/v1/backups").json()
         assert (said["running"], said["kept"], said["last"]["kind"]) == (False, 1, "asked")
+
+
+def old_data(config: Path) -> Path:
+    """A database of the first version with a person and a play in it."""
+    scripts = config / "scripts"
+    scripts.mkdir()
+    shutil.copy(MIGRATIONS / "0001_initial.sql", scripts)
+    database = config / "tiebreaker.db"
+    assert migrate(database, scripts) == 1
+    with Database(database).write() as connection:
+        connection.execute(
+            "INSERT INTO users (id, username, display_name, password_hash, created_at, updated_at)"
+            " VALUES ('u', 'one', 'One', 'x', ?, ?)",
+            (AT, AT),
+        )
+        connection.execute(
+            "INSERT INTO games (id, name, created_at, updated_at)"
+            " VALUES ('g', 'Example Game', ?, ?)",
+            (AT, AT),
+        )
+        connection.execute(
+            "INSERT INTO plays (id, game_id, played_on, created_at, updated_at)"
+            " VALUES ('p', 'g', '2025-01-01', ?, ?)",
+            (AT, AT),
+        )
+    shutil.rmtree(scripts)
+    return database
+
+
+def old_rows(database: Path) -> dict[str, list[tuple[Any, ...]]]:
+    """Every row, in the columns the first version had."""
+    columns = {"users": "*", "plays": "*", "games": "id, name, version, created_at, deleted_at"}
+    with sqlite3.connect(database) as connection:
+        return {
+            table: connection.execute(f"SELECT {names} FROM {table}").fetchall()  # noqa: S608
+            for table, names in columns.items()
+        }
+
+
+def schema_of(database: Path) -> int:
+    with sqlite3.connect(database) as connection:
+        return int(connection.execute("PRAGMA user_version").fetchone()[0])
+
+
+def start(config: Path) -> FastAPI:
+    return create_app(Settings(config_dir=config), hasher=cheap_hasher(), background=False)
+
+
+def test_an_upgrade_is_backed_up_first(tmp_path: Path) -> None:
+    database = old_data(tmp_path)
+    before = old_rows(database)
+    app = start(tmp_path)
+    assert schema_of(database) == len(list(MIGRATIONS.glob("*.sql")))
+    (made,) = app.state.backups.good()
+    assert (made.kind, made.schema) == ("upgrade", 1)
+    assert (made.counts["plays"], made.counts["users"]) == (1, 1)
+    assert schema_of(tmp_path / "backups" / made.name / "tiebreaker.db") == 1
+    assert old_rows(database) == before
+    verify(tmp_path / "backups" / made.name, made)
+
+
+def test_a_failed_backup_stops_the_upgrade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    database = old_data(tmp_path)
+    before = database.read_bytes()
+
+    def broken(*_: object) -> None:
+        raise OSError(errno.EROFS, "Read-only file system")
+
+    monkeypatch.setattr(module, "copy_database", broken)
+    with pytest.raises(BackupError, match="cannot be written"):
+        start(tmp_path)
+    assert database.read_bytes() == before
+    assert schema_of(database) == 1

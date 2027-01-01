@@ -10,6 +10,8 @@ from typing import Annotated, cast
 
 from fastapi import Depends, Request
 
+from tiebreaker.text import fold
+
 logger = logging.getLogger("tiebreaker")
 
 # One writer at a time in this process, whichever Database object is used.
@@ -63,6 +65,7 @@ class Database:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA busy_timeout=5000")
         connection.execute("PRAGMA synchronous=FULL")
+        connection.create_function("fold", 1, fold, deterministic=True)
         return connection
 
     @contextmanager

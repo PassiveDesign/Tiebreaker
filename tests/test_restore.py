@@ -15,20 +15,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tests.conftest import PASSPHRASE, Account, FakeClock, cheap_hasher, make_client
-from tests.test_backups import add_play, flip, folder, furnish, take
+from tests.conftest import PASSPHRASE, Account, FakeClock, make_client
+from tests.test_backups import add_play, flip, folder, furnish, old_data, schema_of, start, take
 from tiebreaker import backups as module
 from tiebreaker import restore, running
-from tiebreaker.app import create_app
 from tiebreaker.backups import Backup, Backups
 from tiebreaker.config import Settings
 
 # For the programs started here, which do not have pytest's import path.
 ENV = {**os.environ, "PYTHONPATH": str(Path(module.__file__).parents[1])}
-
-
-def start(config: Path) -> FastAPI:
-    return create_app(Settings(config_dir=config), hasher=cheap_hasher(), background=False)
 
 
 @pytest.fixture(autouse=True)
@@ -311,3 +306,14 @@ def test_the_commands(
     assert restored.returncode == 0, restored.stderr
     assert "Restored" in restored.stdout
     assert Backups(settings.config_dir, FakeClock(), UTC, "UTC").good()
+
+
+def test_a_backup_from_before_an_upgrade_opens_again(tmp_path: Path, clock: FakeClock) -> None:
+    old_data(tmp_path)
+    start(tmp_path)
+    said = restore.restore(tmp_path, "before-upgrade", clock)
+    assert "1 plays and 1 games" in said
+    assert schema_of(tmp_path / "tiebreaker.db") == 1
+    app = start(tmp_path)
+    with app.state.database.read() as connection:
+        assert connection.execute("SELECT name FROM games").fetchone()[0] == "Example Game"

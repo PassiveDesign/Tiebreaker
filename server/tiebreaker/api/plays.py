@@ -1,4 +1,4 @@
-"""The history, newest first, and recording a finished play."""
+"""Plays: the newest first, one of them, and recording a finished one."""
 
 import base64
 import binascii
@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from tiebreaker import scores, store
+from tiebreaker import listing, scores, store
 from tiebreaker.clock import ClockDep, format_time
 from tiebreaker.config import zone
 from tiebreaker.db import DatabaseDep
@@ -120,6 +120,20 @@ def _suggestion(
         no_points=bool(game["no_points"]),
     )
     return suggest_winners(rule, [Seat(total, team) for total, team in seats])
+
+
+def shown(connection: sqlite3.Connection, play_id: str) -> dict[str, Any]:
+    """One play with the names of what it mentions."""
+    if connection.execute("SELECT 1 FROM plays WHERE id = ?", (play_id,)).fetchone() is None:
+        raise api_error(404, "not_found", "There is no such play")
+    play = store.play(connection, play_id)
+    return {"play": play, "names": listing.names_of(connection, play)}
+
+
+@router.get("/plays/{play_id}")
+def get_play(play_id: str, user: CurrentUser, database: DatabaseDep) -> dict[str, Any]:
+    with database.read() as connection:
+        return shown(connection, play_id)
 
 
 @router.post("/plays", status_code=201)

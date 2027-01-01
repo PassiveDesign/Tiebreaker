@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from tiebreaker import __version__
-from tiebreaker.api import accounts, health, imports, overview, plays, sync
+from tiebreaker.api import accounts, health, history, imports, overview, plays, records, sync
 from tiebreaker.api import backups as backups_api
 from tiebreaker.backups import Backups
 from tiebreaker.clock import Clock, SystemClock
@@ -103,6 +103,8 @@ def create_app(
     app.include_router(sync.router)
     app.include_router(imports.router)
     app.include_router(plays.router)
+    app.include_router(history.router)
+    app.include_router(records.router)
     app.include_router(overview.router)
     app.include_router(backups_api.router)
 
