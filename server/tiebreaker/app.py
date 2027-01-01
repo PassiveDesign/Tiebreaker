@@ -1,5 +1,9 @@
 """Build the application."""
 
+import asyncio
+import contextlib
+import logging
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import argon2
@@ -9,8 +13,10 @@ from fastapi.responses import JSONResponse
 
 from tiebreaker import __version__
 from tiebreaker.api import accounts, health, imports, overview, plays, sync
+from tiebreaker.api import backups as backups_api
+from tiebreaker.backups import Backups
 from tiebreaker.clock import Clock, SystemClock
-from tiebreaker.config import Settings
+from tiebreaker.config import Settings, zone
 from tiebreaker.db import Database
 from tiebreaker.migrate import migrate
 from tiebreaker.security.body import BodyGuard
@@ -21,6 +27,34 @@ from tiebreaker.security.ratelimit import SlidingWindowLimiter
 from tiebreaker.security.setup_code import SetupCode
 
 WEB_DIR = Path(__file__).parents[2] / "web" / "dist"
+BACKUP_CHECK_SECONDS = 60.0
+logger = logging.getLogger("tiebreaker")
+
+
+async def _back_up_nightly(app: FastAPI) -> None:
+    """At 03:30, and within a minute of a start when a night was missed."""
+    while True:
+        try:
+            if await asyncio.to_thread(app.state.backups.due):
+                app.state.backups.start("nightly")
+        except Exception:
+            logger.exception("Whether a backup is due could not be told")
+        await asyncio.sleep(BACKUP_CHECK_SECONDS)
+
+
+@contextlib.asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    tasks = []
+    if app.state.background:
+        tasks.append(asyncio.create_task(_back_up_nightly(app)))
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(app.state.backups.stop)
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
 
 async def _bad_request(request: Request, error: Exception) -> JSONResponse:
@@ -36,6 +70,7 @@ def create_app(
     clock: Clock | None = None,
     hasher: argon2.PasswordHasher | None = None,
     web_dir: Path | None = None,
+    background: bool = True,
 ) -> FastAPI:
     app = FastAPI(
         title="Tiebreaker",
@@ -43,6 +78,7 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=_lifespan,
     )
     app.add_exception_handler(RequestValidationError, _bad_request)
     # The last one added is outermost: the cross-site check refuses first.
@@ -51,9 +87,13 @@ def create_app(
     app.add_middleware(SecurityHeaders)
     app.state.settings = settings
     app.state.clock = clock or SystemClock()
+    app.state.background = background
     settings.config_dir.mkdir(parents=True, exist_ok=True)
     database = Database(settings.config_dir / "tiebreaker.db")
-    migrate(database.path)
+    app.state.backups = Backups(
+        settings.config_dir, app.state.clock, zone(settings.time_zone), settings.time_zone
+    )
+    migrate(database.path, before=lambda: app.state.backups.take("upgrade"))
     app.state.database = database
     app.state.passwords = Passwords(hasher)
     app.state.limiter = SlidingWindowLimiter(app.state.clock)
@@ -64,6 +104,7 @@ def create_app(
     app.include_router(imports.router)
     app.include_router(plays.router)
     app.include_router(overview.router)
+    app.include_router(backups_api.router)
 
     # After the routers, so that the API wins. Unknown pages get the app itself.
     built = web_dir or WEB_DIR

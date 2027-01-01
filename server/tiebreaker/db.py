@@ -24,6 +24,25 @@ def sqlite_has_wal_fix(version: tuple[int, int, int]) -> bool:
     return (major_minor == (3, 50) and patch >= 7) or (major_minor == (3, 44) and patch >= 6)
 
 
+def copy_database(source: Path, target: Path) -> None:
+    """A copy of a database that may be in use, by SQLite's own backup, as one file.
+
+    One step, so that writes made meanwhile cannot make it start again.
+    """
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    reader = sqlite3.connect(source, autocommit=True)
+    try:
+        writer = sqlite3.connect(target, autocommit=True)
+        try:
+            reader.backup(writer)
+            writer.execute("PRAGMA journal_mode=DELETE")
+        finally:
+            writer.close()
+    finally:
+        reader.close()
+
+
 class Database:
     def __init__(self, path: Path) -> None:
         self.path = path

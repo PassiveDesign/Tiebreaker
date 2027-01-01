@@ -119,7 +119,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def app(settings: Settings, clock: FakeClock) -> FastAPI:
-    return create_app(settings, clock=clock, hasher=cheap_hasher())
+    return create_app(settings, clock=clock, hasher=cheap_hasher(), background=False)
 
 
 @pytest.fixture
