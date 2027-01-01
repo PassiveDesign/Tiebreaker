@@ -1,0 +1,47 @@
+[project]
+name = "tiebreaker"
+version = "0.1.0"
+description = "A self-hosted board game scorer and play tracker"
+requires-python = "==3.12.*"
+license = "MIT"
+dependencies = [
+    "argon2-cffi==25.1.0",
+    "fastapi==0.168.5",
+    "pydantic==2.14.4",
+    "starlette==1.11.2",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2==2.18.2",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["server", "."]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "server"
+explicit_package_bases = true
+files = ["server", "tests", "scripts"]
+plugins = ["pydantic.mypy"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["server", "."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DTZ"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
