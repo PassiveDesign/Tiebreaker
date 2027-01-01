@@ -154,6 +154,27 @@ describe("score", () => {
     expect(Date.parse(body.entered_at)).toBeGreaterThanOrEqual(1_000_000);
   });
 
+  it("sends the winners as shown, also when the game's rule has changed since", async () => {
+    vi.spyOn(api, "fetch").mockRejectedValue(new ApiError(0, "offline", "Could not reach it"));
+    const lowest = { ...records.games[0]!, highest_wins: false };
+    vi.mocked(api.get).mockResolvedValue({ ...records, games: [lowest] } as never);
+    link.reset();
+    await act(async () => link.bump());
+    await press("One");
+    await press("5");
+    await press("Next person");
+    await press("9");
+    await press("Finish");
+    expect(page.box.querySelector('[role="status"]')?.textContent).toBe("Leading: One");
+    await press("Save the play");
+    await until(async () => expect(await held()).toEqual([]));
+    const [entry] = await queued((await database())!);
+    expect((entry!.data as { players: object[] }).players).toMatchObject([
+      { winner: true },
+      { winner: false },
+    ]);
+  });
+
   it("stays a game, and says why, when the server refuses it", async () => {
     vi.spyOn(api, "fetch").mockResolvedValue({ user: { id: "u1" }, csrf_token: "t" } as never);
     const post = vi.spyOn(api, "post").mockResolvedValue(result("refused") as never);
