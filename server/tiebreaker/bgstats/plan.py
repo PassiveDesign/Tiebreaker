@@ -209,10 +209,12 @@ def _records(connection: sqlite3.Connection) -> dict[tuple[str, str], sqlite3.Ro
     """Each link with the version of its record, and whether that was deleted here."""
     found: dict[tuple[str, str], sqlite3.Row] = {}
     for kind, table in (*store.TABLES.items(), ("play", "plays")):
+        # A purged play leaves its link behind, and counts as deleted here.
         rows = connection.execute(
             "SELECT l.source_uuid, l.entity_id, l.content_digest, l.entity_version,"  # noqa: S608
-            " r.version, r.deleted_at"
-            f" FROM import_links l JOIN {table} r ON r.id = l.entity_id"
+            " CASE WHEN r.id IS NULL THEN l.entity_version ELSE r.version END AS version,"
+            " CASE WHEN r.id IS NULL THEN 'purged' ELSE r.deleted_at END AS deleted_at"
+            f" FROM import_links l LEFT JOIN {table} r ON r.id = l.entity_id"
             " WHERE l.source = ? AND l.kind = ?",
             (SOURCE, kind),
         ).fetchall()

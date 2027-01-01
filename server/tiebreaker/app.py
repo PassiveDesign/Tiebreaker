@@ -12,8 +12,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from tiebreaker import __version__
+from tiebreaker import bin as deleted_plays
 from tiebreaker.api import accounts, health, history, imports, overview, plays, records, sync
 from tiebreaker.api import backups as backups_api
+from tiebreaker.api import bin as bin_api
 from tiebreaker.backups import Backups
 from tiebreaker.clock import Clock, SystemClock
 from tiebreaker.config import Settings, zone
@@ -28,6 +30,7 @@ from tiebreaker.security.setup_code import SetupCode
 
 WEB_DIR = Path(__file__).parents[2] / "web" / "dist"
 BACKUP_CHECK_SECONDS = 60.0
+PURGE_EVERY_SECONDS = 6 * 3600.0
 logger = logging.getLogger("tiebreaker")
 
 
@@ -42,11 +45,22 @@ async def _back_up_nightly(app: FastAPI) -> None:
         await asyncio.sleep(BACKUP_CHECK_SECONDS)
 
 
+async def _purge_forever(app: FastAPI) -> None:
+    """Empty old things from the bin, at start and then every six hours."""
+    while True:
+        try:
+            await asyncio.to_thread(deleted_plays.purge, app.state.database, app.state.clock.now())
+        except Exception:
+            logger.exception("The bin could not be purged")
+        await asyncio.sleep(PURGE_EVERY_SECONDS)
+
+
 @contextlib.asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     tasks = []
     if app.state.background:
         tasks.append(asyncio.create_task(_back_up_nightly(app)))
+        tasks.append(asyncio.create_task(_purge_forever(app)))
     try:
         yield
     finally:
@@ -105,6 +119,7 @@ def create_app(
     app.include_router(plays.router)
     app.include_router(history.router)
     app.include_router(records.router)
+    app.include_router(bin_api.router)
     app.include_router(overview.router)
     app.include_router(backups_api.router)
 

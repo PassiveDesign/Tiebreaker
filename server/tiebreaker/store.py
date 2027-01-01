@@ -1,12 +1,12 @@
 """The SQL for games, players, places, sheets and plays, and their public forms.
 
-A public form is what the feed and the API hand out. Nothing here deletes a game, a player, a
-place, a sheet or a play.
+A public form is what the feed and the API hand out. Nothing here removes a game, a player, a
+place, a sheet or a play: a deleted play is marked, and ``bin`` removes it 30 days later.
 """
 
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 Form = dict[str, Any]
@@ -312,4 +312,60 @@ def keep_original(connection: sqlite3.Connection, play_id: str, original: str) -
         "INSERT INTO play_originals (play_id, original) VALUES (?, ?)"
         " ON CONFLICT (play_id) DO UPDATE SET original = excluded.original",
         (play_id, original),
+    )
+
+
+def correct_play(
+    connection: sqlite3.Connection,
+    play_id: str,
+    values: Mapping[str, Any],
+    seats: Sequence[tuple[str, bool, Mapping[str, Any]]],
+    expansions: list[str],
+    stamp: str,
+) -> None:
+    """Change a play where it stands, with a higher version.
+
+    ``seats`` are (id, is new, values) in their new order. A seat that stays keeps its cells and
+    what is not among its values; one that is left out goes, with its cells.
+    """
+    _update(connection, "plays", play_id, {**values, "updated_at": stamp})
+    connection.execute("UPDATE plays SET version = version + 1 WHERE id = ?", (play_id,))
+    staying = {seat_id for seat_id, new, _ in seats if not new}
+    for (seat_id,) in connection.execute(
+        "SELECT id FROM play_players WHERE play_id = ?", (play_id,)
+    ).fetchall():
+        if seat_id not in staying:
+            connection.execute("DELETE FROM score_entries WHERE play_player_id = ?", (seat_id,))
+            connection.execute("DELETE FROM play_players WHERE id = ?", (seat_id,))
+    # Out of the way first: a position can be taken only once in a play.
+    connection.execute(
+        "UPDATE play_players SET position = position + 1000 WHERE play_id = ?", (play_id,)
+    )
+    for position, (seat_id, new, seat) in enumerate(seats):
+        if new:
+            add_seat(connection, seat_id, play_id, {**seat, "position": position})
+        else:
+            _update(connection, "play_players", seat_id, {**seat, "position": position})
+    kept = {
+        row[0]
+        for row in connection.execute(
+            "SELECT game_id FROM play_expansions WHERE play_id = ?", (play_id,)
+        ).fetchall()
+    }
+    for game_id in kept - set(expansions):
+        connection.execute(
+            "DELETE FROM play_expansions WHERE play_id = ? AND game_id = ?", (play_id, game_id)
+        )
+    for game_id in expansions:
+        if game_id not in kept:
+            add_expansion(connection, play_id, game_id, None)
+
+
+def mark_play(
+    connection: sqlite3.Connection, play_id: str, deleted_at: str | None, stamp: str
+) -> None:
+    """Into the bin, or out of it again, with a higher version."""
+    connection.execute(
+        "UPDATE plays SET deleted_at = ?, version = version + 1, updated_at = ? WHERE id = ?",
+        (deleted_at, stamp, play_id),
     )
