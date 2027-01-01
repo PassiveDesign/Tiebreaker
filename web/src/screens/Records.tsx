@@ -9,6 +9,7 @@ import { count } from "../lib/words";
 import { Dialog } from "../parts/Dialog";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { NeedsConnection, ServerButton } from "../parts/ServerButton";
 import { useSession } from "../session";
 
 type Table = "games" | "players" | "places";
@@ -256,6 +257,7 @@ export function Records() {
     <div className="page">
       <Heading>Games, players and places</Heading>
       <ErrorNote message={error?.message} />
+      <NeedsConnection />
       {SECTIONS.map(([table, words]) => (
         <section key={table} className="block">
           <h2>{words}</h2>
@@ -265,12 +267,12 @@ export function Records() {
                 <b>{item.name}</b>
                 <span className="muted">{count(item.plays, "play")}</span>
                 <span className="together">
-                  <button type="button" onClick={() => setOpen({ what: "rename", table, id: item.id })}>
+                  <ServerButton onClick={() => setOpen({ what: "rename", table, id: item.id })}>
                     Rename<span className="visually-hidden"> {item.name}</span>
-                  </button>
-                  <button type="button" onClick={() => setOpen({ what: "join", table, id: item.id })}>
+                  </ServerButton>
+                  <ServerButton onClick={() => setOpen({ what: "join", table, id: item.id })}>
                     Join<span className="visually-hidden"> {item.name}</span>
-                  </button>
+                  </ServerButton>
                 </span>
               </li>
             ))}

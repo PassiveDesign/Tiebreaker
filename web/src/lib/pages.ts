@@ -1,5 +1,6 @@
 // A long list fetched a page at a time, and only the pages being looked at.
 import { onWrite } from "../api/client";
+import { link } from "../local/link";
 
 export interface PageReply<Item> {
   items: Item[];
@@ -137,6 +138,14 @@ export function forgetPages(): void {
 }
 
 onWrite(forgetPages);
+
+// The connection or what the phone holds changed.
+let seen = link.get().version;
+link.subscribe(() => {
+  if (link.get().version === seen) return;
+  seen = link.get().version;
+  forgetPages();
+});
 
 /** The pages for one query. With `reuse`, those already fetched for it, for going back. */
 export function pagesFor<Item>(key: string, fetch: Fetch<Item>, reuse: boolean): Pages<Item> {

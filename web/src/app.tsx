@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
 import { EmptyPage } from "./parts/EmptyPage";
+import { SyncBanner } from "./parts/SyncBanner";
 import { ToastProvider } from "./parts/Toast";
 import { Link, match, useRoute } from "./router";
 import { Bin } from "./screens/Bin";
@@ -20,6 +21,7 @@ import { PlayPage } from "./screens/PlayPage";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
+import { Waiting } from "./screens/Waiting";
 import { SessionGate, type Gate } from "./session";
 
 /** Each tab, with the addresses under it. */
@@ -28,7 +30,7 @@ const PAGES: readonly [to: string, label: string, under: readonly string[]][] = 
   ["/play", "Play", ["/past"]],
   ["/history", "History", ["/plays", "/bin"]],
   ["/statistics", "Statistics", ["/statistics"]],
-  ["/settings", "Settings", ["/import", "/records"]],
+  ["/settings", "Settings", ["/import", "/records", "/waiting"]],
 ];
 
 export function tabOf(path: string): string | undefined {
@@ -48,7 +50,15 @@ function Links({ path }: { path: string }) {
 }
 
 /** The three rows of the page: top bar, the view and the bottom tabs. */
-export function Frame({ path, children }: { path?: string; children: ReactNode }) {
+export function Frame({
+  path,
+  banner,
+  children,
+}: {
+  path?: string;
+  banner?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <>
       <header className="top">
@@ -61,7 +71,10 @@ export function Frame({ path, children }: { path?: string; children: ReactNode }
           </nav>
         )}
       </header>
-      <main>{children}</main>
+      <main>
+        {banner}
+        {children}
+      </main>
       {path === undefined ? null : (
         <nav className="bottom-tabs" aria-label="Pages">
           <Links path={path} />
@@ -89,6 +102,7 @@ const SCREENS: readonly [string, Screen][] = [
   ["/settings", () => <Settings />],
   ["/import", () => <Import />],
   ["/records", () => <Records />],
+  ["/waiting", () => <Waiting />],
 ];
 
 function screen(path: string): ReactNode {
@@ -127,7 +141,7 @@ export function SignedOut({ gate }: { gate: Gate }) {
 function Pages() {
   const { path } = useRoute();
   return (
-    <Frame path={path}>
+    <Frame path={path} banner={<SyncBanner />}>
       {/* Another page is always mounted anew, so that its heading can take the focus. */}
       <Fragment key={path}>{screen(path)}</Fragment>
     </Frame>

@@ -1,9 +1,11 @@
 // Games in progress, the way to score another, a few figures and the latest plays.
 import { useLoad } from "../api/load";
+import { useSync, type Status } from "../local/sync";
 import type { HistoryItem, Overview, Records } from "../api/types";
 import { dayWords } from "../lib/words";
 import { BackupLine } from "../parts/Backups";
 import { ErrorNote } from "../parts/ErrorNote";
+import { ServerLink } from "../parts/ServerButton";
 import { Heading } from "../parts/Heading";
 import { games } from "../play/drafts";
 import { Link } from "../router";
@@ -17,6 +19,13 @@ const FIGURES = [
   ["places", "Places"],
 ] as const;
 
+/** Where the phone stands with the server, in a few words. */
+export function syncWords(status: Status): string {
+  if (status.progress || status.busy) return "Copying…";
+  if (status.waiting) return `${status.waiting} waiting to upload`;
+  return status.upToDate ? "Up to date" : "";
+}
+
 export function Home() {
   const { user } = useSession();
   const overview = useLoad<Overview>("/overview");
@@ -24,6 +33,7 @@ export function Home() {
   const records = useLoad<Records>("/records").data;
   const held = games(user.id);
   const data = overview.data;
+  const words = syncWords(useSync());
 
   return (
     <div className="page">
@@ -37,6 +47,11 @@ export function Home() {
         </div>
       ) : null}
       <BackupLine />
+      {words ? (
+        <p>
+          <Link to="/waiting">{words}</Link>
+        </p>
+      ) : null}
       {held.length ? (
         <section className="block">
           <h2>Games in progress</h2>
@@ -70,7 +85,7 @@ export function Home() {
             <p>Last played on {dayWords(data.last_played_on)}.</p>
           ) : (
             <p>
-              No plays yet. <Link to="/import">Import from BG Stats</Link>
+              No plays yet. <ServerLink to="/import">Import from BG Stats</ServerLink>
             </p>
           )}
         </>

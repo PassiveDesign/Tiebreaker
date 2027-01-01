@@ -52,10 +52,16 @@ export function SignIn({ gate }: { gate: Gate }) {
           />
         )}
       </Field>
+      {gate.waiting ? <p>{gate.waiting} waiting to upload goes first.</p> : null}
       <ErrorNote message={problem} />
       <button type="submit" className="primary" disabled={busy}>
         Sign in
       </button>
+      {gate.keepBrowsing ? (
+        <button type="button" onClick={gate.keepBrowsing}>
+          Not now
+        </button>
+      ) : null}
     </form>
   );
 }

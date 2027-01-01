@@ -4,6 +4,8 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../src/api/client";
+import { link } from "../src/local/link";
+import { syncStatus } from "../src/local/sync";
 import { attentionWords } from "../src/parts/Backups";
 import { Settings } from "../src/screens/Settings";
 import { drawing } from "./drawn";
@@ -56,5 +58,25 @@ describe("settings", () => {
     expect(attentionWords({ ...status, attention: "failed" })).toBe("The last backup failed");
     const old = { ...status, attention: "old" as const };
     expect(attentionWords(old, Date.parse("2026-01-04T00:00:00Z"))).toContain("3 days old");
+  });
+});
+
+describe("this phone", () => {
+  it("says what waits before signing out", async () => {
+    vi.spyOn(api, "get").mockResolvedValue(status as never);
+    await page.draw(createElement(Settings));
+    expect(page.box.textContent).toContain("This phone");
+    expect(page.box.textContent).toContain("0 waiting, 0 not accepted");
+    expect(page.box.textContent).toContain("Sync now");
+  });
+
+  it("disables what needs the server", async () => {
+    link.set("offline");
+    await page.draw(createElement(Settings));
+    const disabled = [...page.box.querySelectorAll("button:disabled")].map((b) => b.textContent);
+    expect(disabled).toEqual(
+      expect.arrayContaining(["Import from BG Stats", "Everything, as JSON", "Sign out"]),
+    );
+    link.reset();
   });
 });

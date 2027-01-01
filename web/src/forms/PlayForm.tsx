@@ -24,6 +24,7 @@ export function PlayForm({
   reload,
   fresh,
   busy,
+  offline = false,
   problem,
   action,
   onSave,
@@ -36,6 +37,8 @@ export function PlayForm({
   /** A play being recorded, not corrected. */
   fresh: boolean;
   busy: boolean;
+  /** Saving needs the server, and it is not there. */
+  offline?: boolean;
   problem: string;
   action: string;
   onSave: () => void;
@@ -191,7 +194,12 @@ export function PlayForm({
       {fresh ? null : box("Ignored: it counts nowhere", draft.ignored, (ignored) => set({ ignored }))}
       <ErrorNote message={said || problem} />
       <div className="actions">
-        <button type="submit" className="primary" disabled={busy}>
+        <button
+          type="submit"
+          className="primary"
+          disabled={busy || offline}
+          title={offline ? "Needs a connection" : undefined}
+        >
           {action}
         </button>
         {children}

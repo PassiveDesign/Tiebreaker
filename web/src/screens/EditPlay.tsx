@@ -9,6 +9,7 @@ import { useSave } from "../forms/useSave";
 import { correctionBody, draftOf } from "../lib/playform";
 import { EmptyPage } from "../parts/EmptyPage";
 import { Heading } from "../parts/Heading";
+import { NeedsConnection, useOnline } from "../parts/ServerButton";
 import { StaleDialog } from "../parts/StaleDialog";
 import { Link, navigate } from "../router";
 
@@ -26,6 +27,7 @@ function Editing({
   const [base, setBase] = useState(opened);
   const [draft, setDraft] = useState(() => draftOf(opened));
   const { stale, busy, problem, save, dismiss } = useSave([]);
+  const online = useOnline();
 
   const send = async (version: number) => {
     const game = records.games.find((item) => item.id === draft.game_id);
@@ -35,6 +37,7 @@ function Editing({
 
   return (
     <>
+      <NeedsConnection />
       <PlayForm
         draft={draft}
         onChange={setDraft}
@@ -42,6 +45,7 @@ function Editing({
         reload={reload}
         fresh={false}
         busy={busy}
+        offline={!online}
         problem={problem}
         action="Save"
         onSave={() => void save(base.play.version, send)}

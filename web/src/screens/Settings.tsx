@@ -1,11 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { api, ApiError, messageOf, type FieldError } from "../api/client";
 import { errorFor, unplaced } from "../forms/errors";
 import { Field } from "../forms/Field";
+import { count } from "../lib/words";
+import { run, useSync } from "../local/sync";
 import { Backups } from "../parts/Backups";
+import { Confirm } from "../parts/Confirm";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { NeedsConnection, ServerButton, ServerLink, useOnline } from "../parts/ServerButton";
+import { when } from "../parts/SyncBanner";
 import { Link } from "../router";
 import { useSession } from "../session";
 import { getChoice, setChoice, type Choice } from "../theme";
@@ -63,9 +68,43 @@ function AddPerson() {
       <ErrorNote message={problem} />
       <p role="status">{added}</p>
       <div>
-        <button type="submit">Add person</button>
+        <ServerButton type="submit">Add person</ServerButton>
       </div>
     </form>
+  );
+}
+
+/** What this phone holds, and what it still has to send. */
+function ThisPhone() {
+  const { syncedAt, waiting, refused, busy } = useSync();
+  const [kept, setKept] = useState<boolean>();
+  useEffect(() => {
+    void navigator.storage?.persisted?.().then(setKept, () => {});
+  }, [syncedAt]);
+
+  return (
+    <section className="block">
+      <h2>This phone</h2>
+      <dl className="facts-list">
+        <dt>Copied</dt>
+        <dd>{syncedAt ? when(syncedAt) : "Not yet"}</dd>
+        <dt>Waiting to upload</dt>
+        <dd>
+          <Link to="/waiting">
+            {waiting} waiting, {refused} not accepted
+          </Link>
+        </dd>
+        <dt>Kept by the browser</dt>
+        <dd>
+          {kept ? "It promised to keep it" : "Not promised: the browser may clear it if space runs out"}
+        </dd>
+      </dl>
+      <div>
+        <button type="button" disabled={busy} onClick={() => void run()}>
+          Sync now
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -73,6 +112,10 @@ export function Settings() {
   const { user, users, version, signOut } = useSession();
   const [theme, setTheme] = useState<Choice>(getChoice);
   const [problem, setProblem] = useState("");
+  const online = useOnline();
+  const status = useSync();
+  const left = status.waiting + status.refused;
+  const [asking, setAsking] = useState(false);
   const leave = () => signOut().catch((error: unknown) => setProblem(messageOf(error)));
 
   return (
@@ -113,20 +156,21 @@ export function Settings() {
       <section className="block">
         <h2>Your plays</h2>
         <p className="actions">
-          <Link to="/import">Import from BG Stats</Link>
+          <ServerLink to="/import">Import from BG Stats</ServerLink>
           <Link to="/records">Games, players and places</Link>
         </p>
       </section>
-      <Backups />
+      <ThisPhone />
+      {online ? <Backups /> : null}
       <section className="block">
         <h2>Export</h2>
         <p className="actions">
-          <a href="/api/v1/export/everything.json" download>
+          <ServerLink to="/api/v1/export/everything.json" download>
             Everything, as JSON
-          </a>
-          <a href="/api/v1/export/plays.csv" download>
+          </ServerLink>
+          <ServerLink to="/api/v1/export/plays.csv" download>
             Plays, as CSV
-          </a>
+          </ServerLink>
         </p>
       </section>
       <section className="block">
@@ -142,11 +186,21 @@ export function Settings() {
         </p>
       </section>
       <ErrorNote message={problem} />
+      <NeedsConnection />
       <div>
-        <button type="button" onClick={() => void leave()}>
-          Sign out
-        </button>
+        <ServerButton onClick={() => (left ? setAsking(true) : void leave())}>Sign out</ServerButton>
       </div>
+      {asking ? (
+        <Confirm
+          title="Sign out?"
+          message={`${count(left, "thing")} recorded here is not uploaded yet. It stays on this phone, and uploads when you sign in here again.`}
+          action="Sign out"
+          onConfirm={async () => {
+            await signOut();
+          }}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
     </div>
   );
 }

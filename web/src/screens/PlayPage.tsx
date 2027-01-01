@@ -10,6 +10,7 @@ import { Confirm } from "../parts/Confirm";
 import { EmptyPage } from "../parts/EmptyPage";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { NeedsConnection, ServerButton, ServerLink } from "../parts/ServerButton";
 import { useToast } from "../parts/Toast";
 import { Link, navigate } from "../router";
 
@@ -66,12 +67,11 @@ export function PlayPage({ id }: { id: string }) {
       {play.deleted_at ? (
         <div className="check-row">
           <span>This play is in the bin.</span>
-          <button type="button" onClick={() => void restore()}>
-            Bring back
-          </button>
+          <ServerButton onClick={() => void restore()}>Bring back</ServerButton>
         </div>
       ) : null}
       {play.ignored ? <p>Ignored: it counts nowhere.</p> : null}
+      {play.waiting ? <p>Waiting to upload. It can be corrected once it has arrived.</p> : null}
       <dl className="facts-list">
         <dt>Day</dt>
         <dd>{dayWords(play.played_on)}</dd>
@@ -125,17 +125,24 @@ export function PlayPage({ id }: { id: string }) {
         <p>Scored on a sheet. Sheets are shown from version 0.3.0.</p>
       ) : null}
       <ErrorNote message={problem} />
-      {play.deleted_at ? null : (
+      {play.waiting ? (
         <div className="actions">
-          <Link to={`/plays/${id}/edit`}>Correct</Link>
           <Link to={`/play?again=${id}`}>Play again</Link>
-          <button type="button" onClick={() => void ignore()}>
-            {play.ignored ? "Count again" : "Ignore"}
-          </button>
-          <button type="button" className="danger-quiet" onClick={() => setAsking(true)}>
-            Delete
-          </button>
         </div>
+      ) : play.deleted_at ? null : (
+        <>
+          <NeedsConnection />
+          <div className="actions">
+            <ServerLink to={`/plays/${id}/edit`}>Correct</ServerLink>
+            <Link to={`/play?again=${id}`}>Play again</Link>
+            <ServerButton onClick={() => void ignore()}>
+              {play.ignored ? "Count again" : "Ignore"}
+            </ServerButton>
+            <ServerButton className="danger-quiet" onClick={() => setAsking(true)}>
+              Delete
+            </ServerButton>
+          </div>
+        </>
       )}
       {asking ? (
         <Confirm

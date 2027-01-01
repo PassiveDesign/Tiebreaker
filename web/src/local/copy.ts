@@ -68,8 +68,20 @@ export const local: Local = {
     const copy = account && (await current());
     return copy ? answer(path, copy, account) : undefined;
   },
-  async waits() {
-    return false;
+  async waits(path) {
+    const account = await heldAccount();
+    const db = account && (await database());
+    if (!db) return false;
+    // What is sent the server has; what is refused stays until a person acts.
+    const waiting = new Set(
+      (await queued(db))
+        .filter((entry) => entry.state === "waiting" && entry.user_id === account.user.id)
+        .map((entry) => entry.id),
+    );
+    if (!waiting.size) return false;
+    if (/^\/(records|overview|history|statistics)([/?]|$)/.test(path)) return true;
+    const named = /^\/plays\/([^/?]+)$/.exec(path) ?? /^\/sheets\?game_id=([^&]+)$/.exec(path);
+    return !!named && waiting.has(named[1]!);
   },
 };
 

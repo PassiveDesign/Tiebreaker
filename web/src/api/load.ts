@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useLink } from "../local/link";
 import { api, ApiError, messageOf } from "./client";
 
 export interface Loaded<T> {
@@ -8,10 +9,14 @@ export interface Loaded<T> {
   reload: () => void;
 }
 
-/** Fetch a path, again when it changes and on `reload`. A late reply is ignored. */
+/**
+ * Fetch a path, again when it changes, on `reload`, and when the connection or what the phone
+ * holds changes. A late reply is ignored.
+ */
 export function useLoad<T>(path: string): Loaded<T> {
   const [state, setState] = useState<{ path: string; data?: T; error?: ApiError }>({ path });
   const [turn, setTurn] = useState(0);
+  const { version } = useLink();
   useEffect(() => {
     const abort = new AbortController();
     api.get<T>(path, abort.signal).then(
@@ -30,7 +35,7 @@ export function useLoad<T>(path: string): Loaded<T> {
       },
     );
     return () => abort.abort();
-  }, [path, turn]);
+  }, [path, turn, version]);
   const reload = useCallback(() => setTurn((value) => value + 1), []);
   const fresh = state.path === path ? state : undefined;
   return { data: fresh?.data, error: fresh?.error, reload };

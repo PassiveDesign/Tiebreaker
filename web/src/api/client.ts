@@ -1,4 +1,5 @@
 // The one way to the server: the CSRF header, and every failure as an ApiError.
+import { link } from "../local/link";
 import { guard, lost } from "../local/reach";
 
 export interface FieldError {
@@ -157,10 +158,63 @@ export interface Local {
   waits(path: string): Promise<boolean>;
 }
 
+let local: Local | null = null;
+
+export function setLocal(copy: Local | null): void {
+  local = copy;
+}
+
+/** How long to wait for a page the phone could answer itself. */
+const PATIENCE = 5000;
+
+const NO_COPY = "This phone has no copy yet. Connect once and wait for Up to date";
+
+/**
+ * The server's answer; the phone's when the server is out of reach or the session has ended.
+ * The phone goes first only where something waiting to upload changes the answer.
+ */
+async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const copy = local;
+  if (!copy) return send<T>("GET", path, { signal });
+  if (link.get().state === "online") {
+    if ((await copy.waits(path)) && (await copy.ready())) {
+      try {
+        const found = await copy.read(path);
+        if (found !== undefined) return found as T;
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    }
+    try {
+      const wait = copy.handles(path) ? PATIENCE : undefined;
+      return await send<T>("GET", path, { signal, wait });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      if (error.status === 0) {
+        // The phone answers this one, whether or not the server has gone.
+        if (!copy.handles(path) || !(await copy.ready())) {
+          if (link.get().state === "offline" && !(await copy.ready())) {
+            throw new ApiError(0, "offline", NO_COPY);
+          }
+          throw error;
+        }
+      } else if (!(error.status === 401 && link.get().state !== "online")) {
+        throw error;
+      }
+    }
+  }
+  const found = await copy.read(path);
+  if (found === undefined) {
+    const none = link.get().state === "offline" && !(await copy.ready());
+    throw new ApiError(0, "offline", none ? NO_COPY : "Needs a connection");
+  }
+  return found as T;
+}
+
 export const api = {
   /** Always the server. */
   fetch: <T>(path: string, options: Options = {}) => send<T>("GET", path, options),
-  get: <T>(path: string, signal?: AbortSignal) => send<T>("GET", path, { signal }),
+  get: <T>(path: string, signal?: AbortSignal) => read<T>(path, signal),
   post: <T>(path: string, json: unknown = {}, options: Options = {}) =>
     send<T>("POST", path, { ...options, json }),
   put: <T>(path: string, json: unknown) => send<T>("PUT", path, { json }),

@@ -6,10 +6,12 @@ import { useLoad } from "../api/load";
 import type { HistoryItem, Records } from "../api/types";
 import { Field } from "../forms/Field";
 import { pagesFor, type PageReply } from "../lib/pages";
+import { useLink } from "../local/link";
 import { parse } from "../lib/scores";
 import { count, dayWords } from "../lib/words";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { ServerLink } from "../parts/ServerButton";
 import { VirtualList } from "../parts/VirtualList";
 import { arrivedByBack, Link, navigate, useRoute } from "../router";
 
@@ -38,7 +40,11 @@ export function peopleWords(item: HistoryItem): string {
 }
 
 export function Row({ item }: { item: HistoryItem }) {
-  const marks = [item.ignored ? "ignored" : "", item.online ? "online" : ""].filter(Boolean);
+  const marks = [
+    item.ignored ? "ignored" : "",
+    item.online ? "online" : "",
+    item.waiting ? "waiting to upload" : "",
+  ].filter(Boolean);
   return (
     <Link className="row-link" to={`/plays/${item.id}`}>
       <span className="row-text">
@@ -64,15 +70,16 @@ export function History() {
     if (value) search.set(name, value);
   }
   const key = search.toString();
+  const { version } = useLink();
   const pages = useMemo(
     () =>
       pagesFor<HistoryItem>(
-        `history?${key}`,
+        `history?${key}#${version}`,
         (offset, limit, signal) =>
           api.get<PageReply<HistoryItem>>(`/history?offset=${offset}&limit=${limit}&${key}`, signal),
         arrivedByBack(),
       ),
-    [key],
+    [key, version],
   );
   useSyncExternalStore(pages.subscribe, () => pages.version);
   // The first page is asked for here, so that there is a total to draw the list from.
@@ -102,7 +109,7 @@ export function History() {
       <Heading>History</Heading>
       <p className="actions">
         <Link to="/past">Record a past play</Link>
-        <Link to="/bin">Bin</Link>
+        <ServerLink to="/bin">Bin</ServerLink>
       </p>
       <Field label="Search">
         {(props) => (

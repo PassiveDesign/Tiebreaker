@@ -8,6 +8,7 @@ import { Field } from "../forms/Field";
 import { count, dayWords } from "../lib/words";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { NeedsConnection, ServerButton } from "../parts/ServerButton";
 import { Table } from "../parts/Figures";
 import { Link } from "../router";
 import { useSession } from "../session";
@@ -223,8 +224,7 @@ export function PreviewView({
         )}
       </fieldset>
       <div>
-        <button
-          type="button"
+        <ServerButton
           className="primary"
           disabled={busy}
           onClick={() =>
@@ -237,7 +237,7 @@ export function PreviewView({
           }
         >
           Import
-        </button>
+        </ServerButton>
       </div>
     </>
   );
@@ -307,12 +307,11 @@ export function Import() {
         )}
       </Field>
       {busy ? <p role="status">Working…</p> : null}
+      <NeedsConnection />
       <ErrorNote message={problem} />
       {again ? (
         <div>
-          <button type="button" onClick={() => void look(text)}>
-            Look again
-          </button>
+          <ServerButton onClick={() => void look(text)}>Look again</ServerButton>
         </div>
       ) : null}
       {preview && records.data ? (

@@ -1,11 +1,26 @@
+import "fake-indexeddb/auto";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, errorFrom, messageOf, onSignedOut, onWrite, setCsrf } from "../src/api/client";
+import {
+  api,
+  ApiError,
+  errorFrom,
+  messageOf,
+  onSignedOut,
+  onWrite,
+  setCsrf,
+  setLocal,
+} from "../src/api/client";
+import { closeCopy, database, local, saveAccount } from "../src/local/copy";
+import { setMeta } from "../src/local/db";
+import { link } from "../src/local/link";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   setCsrf("");
   onSignedOut(() => {});
+  link.reset();
 });
 
 function reply(status: number, body?: unknown, headers: Record<string, string> = {}) {
@@ -89,5 +104,86 @@ describe("what else a refusal says", () => {
     await api.put("/plays/1", {});
     await api.patch("/games/1", {});
     expect(told).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("reading with a copy on the phone", () => {
+  afterEach(async () => {
+    setLocal(null);
+    await closeCopy();
+    indexedDB.deleteDatabase("tiebreaker");
+    link.reset();
+  });
+
+  const me = { id: "u1", username: "first", display_name: "First", is_admin: true, version: 1 };
+  const place = { id: "c", version: 1, name: "From the copy" };
+
+  /** A copy with one place, and what waits to upload. */
+  async function phone(...queue: [string, "waiting" | "sent" | "refused", string?][]) {
+    const db = (await database())!;
+    const at = "2026-01-01T00:00:00Z";
+    await setMeta(db, "current", { generation: 1, cursor: "a:1", synced_at: at });
+    await saveAccount({ user: me, users: [me], version: "0.3.0" });
+    await db.put("records", {
+      generation: 1,
+      type: "place",
+      id: "c",
+      first: 1,
+      version: 1,
+      data: place,
+    });
+    for (const [id, state, user] of queue) {
+      await db.add("queue", {
+        id,
+        type: "place",
+        data: { name: "Waiting place" },
+        user_id: user ?? me.id,
+        label: id,
+        queued_at: at,
+        state,
+        problem: null,
+      });
+    }
+    setLocal(local);
+  }
+
+  const server = () => reply(200, { from: "server" });
+  const names = async () =>
+    (await api.get<{ places: { name: string }[] }>("/records")).places?.map((item) => item.name);
+  const fromServer = async (path: string) =>
+    expect(await api.get(path), path).toEqual({ from: "server" });
+
+  it("asks the server first, but not for what a waiting entry changes", async () => {
+    await phone(["w", "waiting"]);
+    server();
+    expect(await names()).toEqual(["From the copy", "Waiting place"]);
+    expect(await api.get("/history?limit=5")).toEqual({ items: [], total: 0 });
+    await fromServer("/bin");
+    await fromServer("/backups");
+    await fromServer("/games/x/join?into=y");
+    await fromServer("/plays/uploaded");
+    await fromServer("/sheets?game_id=uploaded");
+    // The copy knows no such person: the server is asked.
+    await fromServer("/statistics/people/nobody");
+  });
+
+  it("asks the server when nothing of this person waits", async () => {
+    await phone(["a", "sent"], ["b", "refused"], ["c", "waiting", "somebody else"]);
+    server();
+    await fromServer("/history");
+    await fromServer("/records");
+  });
+
+  it("answers from the copy without the server, and says what needs it", async () => {
+    await phone();
+    link.set("offline");
+    expect(await names()).toEqual(["From the copy"]);
+    await expect(api.get("/bin")).rejects.toThrow("Needs a connection");
+  });
+
+  it("says when there is no copy", async () => {
+    setLocal(local);
+    link.set("offline");
+    await expect(api.get("/history")).rejects.toThrow("no copy yet");
   });
 });

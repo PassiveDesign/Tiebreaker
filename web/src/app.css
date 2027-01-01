@@ -110,3 +110,6 @@ table.figures-table { border-collapse: collapse; width: 100%; }
 .figures-table th, .figures-table td { border-top: 1px solid var(--line); padding: 6px 8px 6px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 /* A column's heading keeps its word whole; the box scrolls if they do not all fit. */
 .figures-table thead th { overflow-wrap: normal; }
+
+/* The one line about the connection, above every page. */
+.sync-line { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 6px var(--pad); background: var(--hi); border-bottom: 1px solid var(--line); font-size: var(--fs-s); }
