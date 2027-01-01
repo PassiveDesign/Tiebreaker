@@ -1,5 +1,8 @@
 """Correcting a play, and a correction made from an old version."""
 
+# A cell's address, such as "0.0.0.0", is not an address of the network.
+# ruff: noqa: S104
+
 from typing import Any
 
 import pytest
@@ -10,6 +13,7 @@ from tests import exports
 from tests.conftest import Account
 from tests.exports import uid
 from tests.household import House, correction
+from tests.sheet_plays import Table, cells_of, scores_of
 from tests.test_import import dump
 from tests.test_import_api import send
 
@@ -223,3 +227,109 @@ def test_a_new_play_names_nobody_twice(house: House) -> None:
     body["players"] = [{"player_id": house.ids["Anonymous player"]}] * 2
     assert house.client.post("/api/v1/plays", json=body).status_code == 201
     assert send(house.client, exports.everything()).status_code == 200
+
+
+@pytest.fixture
+def table(client: TestClient, account: Account) -> Table:
+    return Table(client)
+
+
+def recorded(app: FastAPI, table: Table) -> dict[str, Any]:
+    """Cells that add up to 27 for both, under a sum as written and under another score."""
+    cells = {"0.0.0.0": "27"}
+    play = table.record(cells, cells)
+    with app.state.database.write() as connection:
+        for seat, text, total in zip(play["players"], ("23+4", "30"), (27, 30), strict=True):
+            connection.execute(
+                "UPDATE play_players SET score_text = ?, score_total = ? WHERE id = ?",
+                (text, total, seat["id"]),
+            )
+    return shown(table, play["id"])
+
+
+def shown(table: Table, play_id: str) -> dict[str, Any]:
+    play: dict[str, Any] = table.client.get(f"/api/v1/plays/{play_id}").json()["play"]
+    return play
+
+
+def send_correction(table: Table, play: dict[str, Any], **over: Any) -> dict[str, Any]:
+    response = table.client.put(f"/api/v1/plays/{play['id']}", json=correction(play, **over))
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()["play"]
+    return body
+
+
+def with_cells(play: dict[str, Any], *cells: dict[str, str] | None) -> list[dict[str, Any]]:
+    return [
+        seat | ({} if mine is None else {"cells": mine})
+        for seat, mine in zip(correction(play)["players"], cells, strict=True)
+    ]
+
+
+@pytest.mark.parametrize("sent", [True, False], ids=["cells-unchanged", "cells-left-out"])
+def test_a_note_keeps_scores_that_differ_from_their_cells(
+    app: FastAPI, table: Table, sent: bool
+) -> None:
+    play = recorded(app, table)
+    cells = (cells_of(play, 0), cells_of(play, 1)) if sent else (None, None)
+    after = send_correction(table, play, comments="A note", players=with_cells(play, *cells))
+    assert after["comments"] == "A note"
+    assert scores_of(after) == [("23+4", 27), ("30", 30)]
+    for name in ("players", "cells", "manual_winner"):
+        assert after[name] == play[name], name
+
+
+def test_a_changed_cell_changes_only_its_seat(app: FastAPI, table: Table) -> None:
+    play = recorded(app, table)
+    changed = send_correction(table, play, players=with_cells(play, {"0.0.0.0": "40"}, None))
+    assert scores_of(changed) == [("40", 40), ("30", 30)]
+    assert cells_of(changed, 1) == {"0.0.0.0": "27"}
+    cleared = send_correction(table, changed, players=with_cells(changed, {}, None))
+    assert scores_of(cleared) == [(None, None), ("30", 30)]
+    assert cells_of(cleared, 0) == {}
+
+
+def test_a_correction_keeps_the_scoring_times(table: Table) -> None:
+    play = table.record(
+        None, None, started_at="2026-01-01T09:00:00Z", entered_at="2026-01-01T10:00:00Z"
+    )
+    after = send_correction(table, play, comments="x", played_on="2025-12-30")
+    for name in ("started_at", "finished_at", "entered_at"):
+        assert after[name] == play[name], name
+
+
+def test_a_new_seat_and_repeats(app: FastAPI, table: Table) -> None:
+    play = recorded(app, table)
+    third = table.client.post("/api/v1/players", json={"name": "Player Three"}).json()["id"]
+    new = correction(play)["players"][0] | {
+        "seat_id": None,
+        "player_id": third,
+        "score_text": "999",
+        "cells": {"0.0.2.1": "8"},
+        "winner": False,
+    }
+    after = send_correction(
+        table, play, players=[*correction(play)["players"], new], sheet_repeats={"0.0.2": 2}
+    )
+    assert scores_of(after) == [("23+4", 27), ("30", 30), ("8", 8)]
+    assert after["sheet_repeats"] == {"0.0.2": 2}
+    assert send_correction(table, after)["sheet_repeats"] == {"0.0.2": 2}
+
+
+def test_a_stale_reply_names_the_changed_cells(app: FastAPI, table: Table) -> None:
+    play = recorded(app, table)
+    send_correction(table, play, comments="first")
+    body = correction(play, players=with_cells(play, {"0.0.0.0": "1"}, None))
+    response = table.client.put(f"/api/v1/plays/{play['id']}", json=body)
+    detail = response.json()["detail"]
+    assert response.status_code == 409
+    assert {item["field"] for item in detail["conflicts"]} == {"comments", "players"}
+    assert detail["yours"]["players"][0]["cells"] == {"0.0.0.0": "1"}
+    assert detail["yours"]["players"][1]["cells"] == {"0.0.0.0": "27"}
+
+
+def test_cells_need_a_sheet(table: Table) -> None:
+    play = table.record(None, None, sheet_version_id=None)
+    body = correction(play, players=with_cells(play, {"0.0.0.0": "1"}, None))
+    response = table.client.put(f"/api/v1/plays/{play['id']}", json=body)
+    assert response.json()["detail"]["code"] == "bad_cell"

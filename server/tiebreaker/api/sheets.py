@@ -9,11 +9,11 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from tiebreaker import joining, store
 from tiebreaker import layout as layouts
-from tiebreaker.api.plays import _kept, _live
 from tiebreaker.clock import ClockDep
 from tiebreaker.db import DatabaseDep
 from tiebreaker.errors import api_error
 from tiebreaker.ids import canonical_id
+from tiebreaker.recording import kept, live
 from tiebreaker.security.sessions import CurrentUser
 
 router = APIRouter(prefix="/api/v1")
@@ -56,7 +56,7 @@ def list_sheets(
     user: CurrentUser, database: DatabaseDep, game_id: Annotated[str, Query(max_length=100)]
 ) -> dict[str, Any]:
     with database.read() as connection:
-        return {"sheets": store.sheets_of(connection, _kept(connection, "games", game_id))}
+        return {"sheets": store.sheets_of(connection, kept(connection, "games", game_id))}
 
 
 @router.get("/sheets/{sheet_id}")
@@ -81,8 +81,8 @@ def add_sheet(
         if connection.execute("SELECT 1 FROM sheets WHERE id = ?", (sheet_id,)).fetchone():
             response.status_code = 200
             return {"sheet": store.sheet(connection, sheet_id)}
-        game_id = _kept(connection, "games", body.game_id)
-        _live(connection, "games", game_id)
+        game_id = kept(connection, "games", body.game_id)
+        live(connection, "games", game_id)
         version_id = canonical_id(body.version_id)
         if connection.execute(
             "SELECT 1 FROM sheet_versions WHERE id = ?", (version_id,)

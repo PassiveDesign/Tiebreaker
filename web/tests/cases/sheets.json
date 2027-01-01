@@ -1,0 +1,1194 @@
+[
+ {
+  "name": "a sum in a cell",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "B",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.0.0": "10+5",
+    "0.0.1.0": "2"
+   },
+   {
+    "0.0.0.0": "23+24-8"
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   17,
+   39
+  ],
+  "labels": [
+   "A",
+   "B"
+  ]
+ },
+ {
+  "name": "a negative line counts against, however it is typed",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": true,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "Minus",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": true,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.0.0": "10",
+    "0.0.1.0": "5"
+   },
+   {
+    "0.0.0.0": "10",
+    "0.0.1.0": "-5"
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   5,
+   5
+  ],
+  "subtotals": {
+   "0": [
+    5,
+    5
+   ]
+  }
+ },
+ {
+  "name": "a tick for each and a choice for one",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Tick",
+       "labels": {},
+       "type": "checkbox",
+       "value": "3",
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "Choice",
+       "labels": {},
+       "type": "radio",
+       "value": "5",
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.0.0": "3"
+   },
+   {
+    "0.0.0.0": "3",
+    "0.0.1.0": "5"
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   3,
+   8
+  ]
+ },
+ {
+  "name": "empty is no total",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "B",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {},
+   {
+    "0.0.0.0": "  "
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "zero is a total",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "B",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.0.0": "0"
+   },
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   0,
+   null
+  ]
+ },
+ {
+  "name": "text that is no number",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "B",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.0.0": "lots"
+   },
+   {
+    "0.0.0.0": "lots",
+    "0.0.1.0": "4"
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   null,
+   4
+  ]
+ },
+ {
+  "name": "decimals add up exactly",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "B",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.0.0": "1.1",
+    "0.0.1.0": "2.2"
+   },
+   {
+    "0.0.0.0": "1.1 + 2.2"
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   3.3,
+   3.3
+  ]
+ },
+ {
+  "name": "a round used three times, one left empty",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "round",
+     "label": "Rounds",
+     "max_repeat": null,
+     "has_subtotal": true,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "{row}.",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {
+   "0": 3
+  },
+  "cells": [
+   {
+    "0.0.0.0": "6",
+    "0.1.0.0": "7"
+   },
+   {
+    "0.0.0.0": "1",
+    "0.1.0.0": "2"
+   }
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.1.0.0",
+   "0.2.0.0"
+  ],
+  "totals": [
+   13,
+   3
+  ],
+  "labels": [
+   "1.",
+   "2.",
+   "3."
+  ],
+  "subtotals": {
+   "0": [
+    13,
+    3
+   ]
+  }
+ },
+ {
+  "name": "rounds shown as far as the cells go",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "round",
+     "label": "Rounds",
+     "max_repeat": null,
+     "has_subtotal": true,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "{row}.",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.1.0.0": "7"
+   },
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.1.0.0"
+  ],
+  "totals": [
+   7,
+   null
+  ],
+  "labels": [
+   "1.",
+   "2."
+  ],
+  "subtotals": {
+   "0": [
+    7,
+    null
+   ]
+  }
+ },
+ {
+  "name": "a repeated line",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "A",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": true,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "B",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {
+   "0.0.0": 3
+  },
+  "cells": [
+   {
+    "0.0.0.0": "1",
+    "0.0.0.1": "2"
+   },
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.0.1",
+   "0.0.0.2",
+   "0.0.1.0"
+  ],
+  "totals": [
+   3,
+   null
+  ],
+  "labels": [
+   "A",
+   "A",
+   "A",
+   "B"
+  ]
+ },
+ {
+  "name": "an expansion line with its expansion by BoardGameGeek id",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Always",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By number",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [
+        702
+       ],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By id",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null,
+       "show_with_games": [
+        "game-x"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [
+   702
+  ],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {},
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "an expansion line with its expansion by game id",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Always",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By number",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [
+        702
+       ],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By id",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null,
+       "show_with_games": [
+        "game-x"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [
+   "game-x"
+  ],
+  "repeats": {},
+  "cells": [
+   {},
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.2.0"
+  ],
+  "totals": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "expansion lines without the expansion",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Always",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By number",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [
+        702
+       ],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By id",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null,
+       "show_with_games": [
+        "game-x"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {},
+   {}
+  ],
+  "visible": [
+   "0.0.0.0"
+  ],
+  "totals": [
+   null,
+   null
+  ]
+ },
+ {
+  "name": "a hidden line that holds a cell is shown and counted",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Always",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By number",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [
+        702
+       ],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "By id",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null,
+       "show_with_games": [
+        "game-x"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {
+    "0.0.1.0": "4"
+   },
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   4,
+   null
+  ]
+ },
+ {
+  "name": "from three people",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Always",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "From three",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": 3,
+       "max_players": null
+      },
+      {
+       "label": "Up to two",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": 2
+      }
+     ]
+    }
+   ]
+  },
+  "people": 3,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {},
+   {},
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.1.0"
+  ],
+  "totals": [
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "name": "up to two people",
+  "layout": {
+   "format": 1,
+   "lang": "en",
+   "score_type": "bestTotalWins",
+   "sections": [
+    {
+     "kind": "group",
+     "label": "",
+     "max_repeat": null,
+     "has_subtotal": false,
+     "hide_label": false,
+     "is_extra": false,
+     "rows": [
+      {
+       "label": "Always",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": null
+      },
+      {
+       "label": "From three",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": 3,
+       "max_players": null
+      },
+      {
+       "label": "Up to two",
+       "labels": {},
+       "type": "number",
+       "value": null,
+       "negative": false,
+       "repeatable": false,
+       "is_extra": false,
+       "color": null,
+       "text_color": null,
+       "show_with_expansions": [],
+       "min_players": null,
+       "max_players": 2
+      }
+     ]
+    }
+   ]
+  },
+  "people": 2,
+  "expansion_bgg_ids": [],
+  "expansion_game_ids": [],
+  "repeats": {},
+  "cells": [
+   {},
+   {}
+  ],
+  "visible": [
+   "0.0.0.0",
+   "0.0.2.0"
+  ],
+  "totals": [
+   null,
+   null
+  ]
+ }
+]

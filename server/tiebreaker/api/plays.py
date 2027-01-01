@@ -5,13 +5,11 @@ import binascii
 import json
 import sqlite3
 from collections import Counter
-from collections.abc import Iterable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any
-from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import Field, StringConstraints
 
 from tiebreaker import listing, scores, store
 from tiebreaker.clock import ClockDep, format_time
@@ -20,7 +18,22 @@ from tiebreaker.db import DatabaseDep
 from tiebreaker.errors import api_error
 from tiebreaker.ids import canonical_id
 from tiebreaker.recorder import record
-from tiebreaker.rules import GameRule, Seat, suggest_winners
+from tiebreaker.recording import (
+    Body,
+    Cells,
+    Id,
+    NewPlay,
+    Repeats,
+    Word,
+    add_cells,
+    check_cells,
+    create_play,
+    filled,
+    live,
+    score_of,
+    sits_twice,
+    suggestion,
+)
 from tiebreaker.security.sessions import CurrentUser
 
 router = APIRouter(prefix="/api/v1")
@@ -28,63 +41,34 @@ router = APIRouter(prefix="/api/v1")
 # Days in order; within a day the time of entry, as the day's own time may be a placeholder.
 _WITHIN_DAY = "COALESCE(entered_at, played_at, '')"
 
-_Id = Annotated[str, StringConstraints(max_length=100)]
-_Word = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
-
-
-class Body(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class NewSeat(Body):
-    player_id: _Id
-    score_text: Annotated[str, StringConstraints(max_length=scores.MAX_LENGTH)] | None = None
-    # Whether any seat sends this key decides who chooses the winners.
-    winner: bool = False
-    team: _Word | None = None
-    role: _Word | None = None
-    start_player: bool = False
-    new_to_game: bool = False
-
-
-class NewPlay(Body):
-    id: UUID | None = None
-    game_id: _Id
-    place_id: _Id | None = None
-    played_on: date
-    duration_minutes: Annotated[int, Field(ge=1, le=1_000_000)] | None = None
-    comments: Annotated[str, StringConstraints(max_length=10_000)] | None = None
-    expansions: list[_Id] = Field(default_factory=list, max_length=100)
-    winner_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = (
-        None
-    )
-    players: list[NewSeat] = Field(min_length=1, max_length=100)
-
 
 class CorrectedSeat(Body):
-    seat_id: _Id | None = None
-    player_id: _Id | None
+    seat_id: Id | None = None
+    player_id: Id | None
     score_text: Annotated[str, StringConstraints(max_length=scores.MAX_LENGTH)] | None
     winner: bool
-    team: _Word | None
-    role: _Word | None
+    team: Word | None
+    role: Word | None
     start_player: bool
     new_to_game: bool
+    # Left out: as they are.
+    cells: Cells | None = None
 
 
 class CorrectedPlay(Body):
     """The whole play as it should be, made from ``version``. Nothing left out is guessed."""
 
     version: int
-    game_id: _Id
-    place_id: _Id | None
+    game_id: Id
+    place_id: Id | None
     played_on: date
     duration_minutes: Annotated[int, Field(ge=1, le=1_000_000)] | None
     comments: Annotated[str, StringConstraints(max_length=10_000)] | None
     winner_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None
     ignored: bool
-    expansions: list[_Id] = Field(max_length=100)
+    expansions: list[Id] = Field(max_length=100)
     players: list[CorrectedSeat] = Field(min_length=1, max_length=100)
+    sheet_repeats: Repeats | None = None
 
 
 def _cursor(row: sqlite3.Row) -> str:
@@ -129,56 +113,48 @@ def list_plays(
     return {"plays": plays, "next": _cursor(rows[limit - 1]) if len(rows) > limit else None}
 
 
-def _live(connection: sqlite3.Connection, table: str, entity_id: str) -> sqlite3.Row:
-    row: sqlite3.Row | None = connection.execute(
-        f"SELECT * FROM {table} WHERE id = ? AND deleted_at IS NULL",  # noqa: S608
-        (entity_id,),
-    ).fetchone()
-    if row is None:
-        raise api_error(422, "unknown_id", "Something named there does not exist")
-    return row
-
-
-def _kept(connection: sqlite3.Connection, table: str, entity_id: str) -> str:
-    """The record itself, or the one it was joined into since the phone chose it."""
-    query = f"SELECT merged_into FROM {table} WHERE id = ?"  # noqa: S608
-    while (row := connection.execute(query, (entity_id,)).fetchone()) and row[0] is not None:
-        entity_id = row[0]
-    return entity_id
-
-
-def _suggestion(
-    game: sqlite3.Row, seats: list[tuple[float | None, str | None]]
-) -> list[int] | None:
-    rule = GameRule(
-        cooperative=bool(game["cooperative"]),
-        highest_wins=bool(game["highest_wins"]),
-        no_points=bool(game["no_points"]),
-    )
-    return suggest_winners(rule, [Seat(total, team) for total, team in seats])
-
-
 def shown(connection: sqlite3.Connection, play_id: str) -> dict[str, Any]:
     """One play with the names of what it mentions."""
     if connection.execute("SELECT 1 FROM plays WHERE id = ?", (play_id,)).fetchone() is None:
         raise api_error(404, "not_found", "There is no such play")
     play = store.play(connection, play_id)
-    return {"play": play, "names": listing.names_of(connection, play)}
+    return {
+        "play": play,
+        "names": listing.names_of(connection, play),
+        "sheet": _sheet_shown(connection, play),
+    }
+
+
+def _sheet_shown(connection: sqlite3.Connection, play: dict[str, Any]) -> dict[str, Any] | None:
+    """The sheet as it was when the play was scored (hard problem 9)."""
+    if play["sheet_version_id"] is None:
+        return None
+    row = connection.execute(
+        "SELECT s.id, s.name, v.number, v.layout, v.number ="
+        " (SELECT MAX(number) FROM sheet_versions WHERE sheet_id = s.id) AS is_latest"
+        " FROM sheet_versions v JOIN sheets s ON s.id = v.sheet_id WHERE v.id = ?",
+        (play["sheet_version_id"],),
+    ).fetchone()
+    bgg_ids = connection.execute(
+        "SELECT g.bgg_id FROM play_expansions e JOIN games g ON g.id = e.game_id"
+        " WHERE e.play_id = ? AND g.bgg_id IS NOT NULL ORDER BY g.bgg_id",
+        (play["id"],),
+    ).fetchall()
+    return {
+        "sheet_id": row["id"],
+        "name": row["name"],
+        "version_id": play["sheet_version_id"],
+        "number": row["number"],
+        "is_latest": bool(row["is_latest"]),
+        "layout": json.loads(row["layout"]),
+        "expansion_bgg_ids": [item[0] for item in bgg_ids],
+    }
 
 
 @router.get("/plays/{play_id}")
 def get_play(play_id: str, user: CurrentUser, database: DatabaseDep) -> dict[str, Any]:
     with database.read() as connection:
         return shown(connection, play_id)
-
-
-def _twice(connection: sqlite3.Connection, players: Iterable[str | None]) -> Counter[str]:
-    """How often each named person sits in the play, for those who sit more than once."""
-    counted = Counter(player for player in players if player is not None)
-    nameless = {
-        row[0] for row in connection.execute("SELECT id FROM players WHERE is_anonymous = 1")
-    }
-    return Counter({player: n for player, n in counted.items() if n > 1 and player not in nameless})
 
 
 def _current(play: dict[str, Any]) -> dict[str, Any]:
@@ -192,6 +168,7 @@ def _current(play: dict[str, Any]) -> dict[str, Any]:
         "winner_note": play["winner_note"],
         "ignored": play["ignored"],
         "expansions": sorted(item["game_id"] for item in play["expansions"]),
+        "sheet_repeats": play["sheet_repeats"] or {},
         "players": [
             {
                 "seat_id": seat["id"],
@@ -202,6 +179,11 @@ def _current(play: dict[str, Any]) -> dict[str, Any]:
                 "role": seat["role"],
                 "start_player": seat["start_player"],
                 "new_to_game": seat["new_to_game"],
+                "cells": {
+                    cell["cell"]: cell["value_text"]
+                    for cell in play["cells"]
+                    if cell["play_player_id"] == seat["id"]
+                },
             }
             for seat in play["players"]
         ],
@@ -219,6 +201,9 @@ def _wanted(body: CorrectedPlay) -> dict[str, Any]:
         "winner_note": body.winner_note or None,
         "ignored": body.ignored,
         "expansions": sorted(body.expansions),
+        "sheet_repeats": None
+        if "sheet_repeats" not in body.model_fields_set
+        else {key: number for key, number in (body.sheet_repeats or {}).items() if number > 1},
         "players": [
             {
                 "seat_id": seat.seat_id,
@@ -229,10 +214,42 @@ def _wanted(body: CorrectedPlay) -> dict[str, Any]:
                 "role": seat.role or None,
                 "start_player": seat.start_player,
                 "new_to_game": seat.new_to_game,
+                "cells": None if seat.cells is None else filled(seat.cells),
             }
             for seat in body.players
         ],
     }
+
+
+def _complete(connection: sqlite3.Connection, play: dict[str, Any], wanted: dict[str, Any]) -> None:
+    """Fill in what the correction left out, and work out the scores that changed cells make.
+
+    A recorded score is replaced only when that seat's cells changed: a sum as written, or a
+    score that differs from its cells, stays.
+    """
+    held = _current(play)
+    seats = {seat["seat_id"]: seat for seat in held["players"]}
+    if wanted["sheet_repeats"] is None:
+        wanted["sheet_repeats"] = held["sheet_repeats"]
+    sheet = _sheet_shown(connection, play)
+    found = None if sheet is None else sheet["layout"]
+    changed = []
+    for seat in wanted["players"]:
+        before = seats.get(seat["seat_id"])
+        stored = {} if before is None else before["cells"]
+        if seat["cells"] is None or seat["cells"] == filled(stored):
+            seat["cells"] = stored
+        else:
+            changed.append(seat)
+    new_repeats = wanted["sheet_repeats"] != held["sheet_repeats"]
+    check_cells(
+        found,
+        [seat["cells"] for seat in changed],
+        wanted["sheet_repeats"] if new_repeats else {},
+    )
+    if found is not None:
+        for seat in changed:
+            seat["score_text"] = score_of(found, seat["cells"]).text
 
 
 def _stale(
@@ -283,22 +300,22 @@ def _correct(
         raise api_error(422, "unknown_id", "Something named there does not exist")
     # What did not change need not be live; what is new must be.
     if wanted["game_id"] != held["game_id"]:
-        _live(connection, "games", wanted["game_id"])
+        live(connection, "games", wanted["game_id"])
     if wanted["place_id"] not in (None, held["place_id"]):
-        _live(connection, "places", wanted["place_id"])
+        live(connection, "places", wanted["place_id"])
     expansions = wanted["expansions"]
     if len(set(expansions)) != len(expansions) or wanted["game_id"] in expansions:
         raise api_error(422, "bad_expansion", "An expansion is listed twice, or is the game")
     for expansion in set(expansions) - set(held["expansions"]):
-        _live(connection, "games", expansion)
+        live(connection, "games", expansion)
     for seat in wanted["players"]:
         before = seats.get(seat["seat_id"])
         if before is not None and seat["player_id"] == before["player_id"]:
             continue
         if seat["player_id"] is None:
             raise api_error(422, "unknown_id", "Something named there does not exist")
-        _live(connection, "players", seat["player_id"])
-    after = _twice(connection, (seat["player_id"] for seat in wanted["players"]))
+        live(connection, "players", seat["player_id"])
+    after = sits_twice(connection, (seat["player_id"] for seat in wanted["players"]))
     already = Counter(seat["player_id"] for seat in held["players"])
     if any(number > already[player] for player, number in after.items()):
         raise api_error(422, "repeated_player", "Somebody is in this play twice")
@@ -323,7 +340,7 @@ def _correct(
         game = connection.execute(
             "SELECT * FROM games WHERE id = ?", (wanted["game_id"],)
         ).fetchone()
-        suggested = _suggestion(
+        suggested = suggestion(
             game,
             [(scores.parse(s["score_text"]).total, s["team"]) for s in wanted["players"]],
         )
@@ -332,12 +349,23 @@ def _correct(
     teams = [(s["seat_id"] or "", s["team"] or "") for s in wanted["players"]]
     if sorted(teams) != sorted((s["seat_id"] or "", s["team"] or "") for s in held["players"]):
         values["uses_teams"] = any(team for _, team in teams)
+    if wanted["sheet_repeats"] != held["sheet_repeats"]:
+        repeats = wanted["sheet_repeats"]
+        values["sheet_repeats"] = json.dumps(repeats, sort_keys=True) if repeats else None
     rows = []
+    rewritten = []
     for seat in wanted["players"]:
-        columns = {name: value for name, value in seat.items() if name != "seat_id"}
+        columns = {name: value for name, value in seat.items() if name not in ("seat_id", "cells")}
         columns["score_total"] = scores.parse(seat["score_text"]).total
-        rows.append((seat["seat_id"] or canonical_id(None), seat["seat_id"] is None, columns))
+        seat_id = seat["seat_id"] or canonical_id(None)
+        rows.append((seat_id, seat["seat_id"] is None, columns))
+        before = seats.get(seat["seat_id"])
+        if seat["cells"] != ({} if before is None else before["cells"]):
+            rewritten.append((seat_id, seat["cells"]))
     store.correct_play(connection, play["id"], values, rows, expansions, format_time(now))
+    for seat_id, cells in rewritten:
+        connection.execute("DELETE FROM score_entries WHERE play_player_id = ?", (seat_id,))
+        add_cells(connection, play["id"], seat_id, cells)
 
 
 @router.put("/plays/{play_id}")
@@ -353,7 +381,16 @@ def correct_play(
     with database.write() as connection:
         play = _stored(connection, play_id)
         if play["version"] != body.version or play["deleted_at"] is not None:
+            # Made from an old version: only what it names is its own.
+            held = _current(play)
+            seats = {seat["seat_id"]: seat for seat in held["players"]}
+            for seat in wanted["players"]:
+                if seat["cells"] is None:
+                    seat["cells"] = seats.get(seat["seat_id"], {}).get("cells", {})
+            if wanted["sheet_repeats"] is None:
+                wanted["sheet_repeats"] = held["sheet_repeats"]
             raise _stale(connection, play_id, {"version": body.version} | wanted)
+        _complete(connection, play, wanted)
         held = _current(play)
         # The order of the expansions says nothing; a new seat has no id yet.
         if wanted != held:
@@ -412,101 +449,16 @@ def add_play(
 ) -> dict[str, Any]:
     play_id = canonical_id(body.id)
     now = clock.now()
-    parsed = [scores.parse(seat.score_text) for seat in body.players]
-    teams = [seat.team or None for seat in body.players]
-    totals = [(score.total, team) for score, team in zip(parsed, teams, strict=True)]
     with database.write() as connection:
-        # The id is made where the play is scored, so sending it twice adds it once.
-        if connection.execute("SELECT 1 FROM plays WHERE id = ?", (play_id,)).fetchone():
-            stored = store.play(connection, play_id)
-            game = connection.execute(
-                "SELECT * FROM games WHERE id = ?", (stored["game_id"],)
-            ).fetchone()
-            response.status_code = 200
-            seats = [(seat["score_total"], seat["team"]) for seat in stored["players"]]
-            return {"play": stored, "suggested": _suggestion(game, seats)}
-        # Removed for good: the same id is not a new play.
-        if connection.execute(
-            "SELECT 1 FROM history WHERE entity_type = 'play' AND entity_id = ?", (play_id,)
-        ).fetchone():
-            raise api_error(410, "gone", "That play was deleted")
-
-        # A game may be joined away while it is still being scored. It is saved all the same,
-        # against the record kept: refusing it would leave the phone no way to save it.
-        game_id = _kept(connection, "games", body.game_id)
-        game = _live(connection, "games", game_id)
-        place_id = body.place_id
-        if place_id is not None:
-            place_id = _kept(connection, "places", place_id)
-            _live(connection, "places", place_id)
-        player_ids = [_kept(connection, "players", seat.player_id) for seat in body.players]
-        for player_id in player_ids:
-            _live(connection, "players", player_id)
-        # Judged as sent: a repeat that only a join made is kept, and can be corrected.
-        if _twice(connection, (seat.player_id for seat in body.players)):
-            raise api_error(422, "repeated_player", "Somebody is in this play twice")
-        if len(set(body.expansions)) != len(body.expansions) or body.game_id in body.expansions:
-            raise api_error(422, "bad_expansion", "An expansion is listed twice, or is the game")
-        # After a join two of them may be one, or one of them the game itself.
-        expansions = list(dict.fromkeys(_kept(connection, "games", e) for e in body.expansions))
-        expansions = [expansion for expansion in expansions if expansion != game_id]
-        for expansion in expansions:
-            _live(connection, "games", expansion)
-
-        suggested = _suggestion(game, totals)
-        chosen_by_person = any("winner" in seat.model_fields_set for seat in body.players)
-        if chosen_by_person:
-            winners = [position for position, seat in enumerate(body.players) if seat.winner]
-        else:
-            winners = suggested or []
-        entered = now.astimezone(zone(request.app.state.settings.time_zone))
-        store.add_play(
+        added, play, suggested = create_play(
             connection,
+            user.id,
+            now,
+            zone(request.app.state.settings.time_zone),
             play_id,
-            {
-                "game_id": game_id,
-                "place_id": place_id,
-                "played_on": body.played_on.isoformat(),
-                "entered_at": entered.strftime("%Y-%m-%d %H:%M:%S"),
-                "duration_minutes": body.duration_minutes,
-                "comments": body.comments or None,
-                "winner_note": body.winner_note or None,
-                "manual_winner": chosen_by_person and set(winners) != set(suggested or []),
-                "uses_teams": any(teams),
-            },
-            format_time(now),
+            body,
+            timedelta(),
         )
-        for position, (seat, score, team) in enumerate(
-            zip(body.players, parsed, teams, strict=True)
-        ):
-            store.add_seat(
-                connection,
-                canonical_id(None),
-                play_id,
-                {
-                    "position": position,
-                    "player_id": player_ids[position],
-                    "score_text": score.text,
-                    "score_total": score.total,
-                    "winner": position in winners,
-                    "team": team,
-                    "role": seat.role or None,
-                    "start_player": seat.start_player,
-                    "new_to_game": seat.new_to_game,
-                },
-            )
-        for expansion in expansions:
-            store.add_expansion(connection, play_id, expansion, None)
-        stored = store.play(connection, play_id)
-        record(
-            connection,
-            actor_id=user.id,
-            at=now,
-            entity_type="play",
-            entity_id=play_id,
-            version=1,
-            action="create",
-            before=None,
-            after=stored,
-        )
-    return {"play": stored, "suggested": suggested}
+    if not added:
+        response.status_code = 200
+    return {"play": play, "suggested": suggested}
