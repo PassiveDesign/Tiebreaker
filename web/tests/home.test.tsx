@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "../src/api/client";
 import { dayWords } from "../src/lib/words";
-import { Home } from "../src/screens/Home";
+import { syncStatus } from "../src/local/sync";
+import { Home, syncWords } from "../src/screens/Home";
 import { drawing } from "./drawn";
 
 vi.mock("../src/session", () => ({ useSession: () => ({ user: { id: "u1" }, users: [] }) }));
@@ -56,5 +57,13 @@ describe("home", () => {
     await page.draw(createElement(Home));
     expect(page.box.querySelector('[role="alert"]')?.textContent).toBe("Could not reach it");
     expect(page.box.querySelector("button")?.textContent).toBe("Try again");
+  });
+});
+
+describe("where the phone stands", () => {
+  it("is not up to date once the connection is gone", () => {
+    const status = { ...syncStatus.get(), upToDate: true };
+    expect(syncWords(status, true)).toBe("Up to date");
+    expect(syncWords(status, false)).toBe("");
   });
 });

@@ -1,5 +1,6 @@
 // Games in progress, the way to score another, a few figures and the latest plays.
 import { useLoad } from "../api/load";
+import { useLink } from "../local/link";
 import { useSync, type Status } from "../local/sync";
 import type { HistoryItem, Overview, Records } from "../api/types";
 import { dayWords } from "../lib/words";
@@ -21,10 +22,10 @@ const FIGURES = [
 ] as const;
 
 /** Where the phone stands with the server, in a few words. */
-export function syncWords(status: Status): string {
+export function syncWords(status: Status, online: boolean): string {
   if (status.progress || status.busy) return "Copying…";
   if (status.waiting) return `${status.waiting} waiting to upload`;
-  return status.upToDate ? "Up to date" : "";
+  return status.upToDate && online ? "Up to date" : "";
 }
 
 export function Home() {
@@ -34,7 +35,7 @@ export function Home() {
   const records = useLoad<Records>("/records").data;
   const held = useGames(user.id)?.games ?? [];
   const data = overview.data;
-  const words = syncWords(useSync());
+  const words = syncWords(useSync(), useLink().state === "online");
 
   return (
     <div className="page">
