@@ -27,7 +27,16 @@ def row_counts(app: FastAPI) -> list[int]:
     with app.state.database.read() as connection:
         return [
             connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608
-            for table in ("changes", "history", "sessions", "imports", "plays")
+            for table in (
+                "changes",
+                "history",
+                "sessions",
+                "imports",
+                "plays",
+                "games",
+                "players",
+                "places",
+            )
         ]
 
 
@@ -49,6 +58,16 @@ def test_every_change_from_elsewhere_is_blocked(app: FastAPI, raw_client: TestCl
     operations = mutating_operations(app)
     assert ("post", "/api/v1/users") in operations
     assert ("delete", "/api/v1/session") in operations
+    for new in (
+        ("post", "/api/v1/games"),
+        ("patch", "/api/v1/players/{entity_id}"),
+        ("post", "/api/v1/places/{entity_id}/join"),
+        ("put", "/api/v1/plays/{play_id}"),
+        ("delete", "/api/v1/plays/{play_id}"),
+        ("post", "/api/v1/bin/{play_id}/restore"),
+        ("post", "/api/v1/backups"),
+    ):
+        assert new in operations
     before = row_counts(app)
     attacks: list[dict[str, str]] = [
         {HEADER: token, "Origin": "https://evil.example.test"},

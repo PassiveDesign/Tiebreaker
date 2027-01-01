@@ -14,6 +14,7 @@ from tiebreaker.bgstats.plan import (
     SOURCE,
     Item,
     Plan,
+    expansion_values,
     object_values,
     play_values,
     seat_values,
@@ -47,6 +48,9 @@ def _logins_to_set(
     chosen = [uuid.lower() for uuid in logins.values()]
     if len(chosen) != len(set(chosen)):
         raise Refused("bad_login")
+    entities = [plan.items[("player", uuid)].entity_id for uuid in chosen if uuid in players]
+    if len(entities) != len(set(entities)):
+        raise Refused("bad_login")  # two of the file's players are one here
     wanted = []
     for user_id, uuid in zip(logins, chosen, strict=True):
         player = players.get(uuid)
@@ -229,8 +233,7 @@ class _Writer:
         for seat in seat_values(self.plan.items, play):
             seat_ids.append(canonical_id(None))
             store.add_seat(self.connection, seat_ids[-1], item.entity_id, seat)
-        for game, bgg_play_id in play.expansions:
-            game_id = self.plan.items[("game", game)].entity_id
+        for game_id, bgg_play_id in expansion_values(self.plan.items, play):
             store.add_expansion(self.connection, item.entity_id, game_id, bgg_play_id)
         sheet = self.plan.sheets.get(play.uuid)
         if sheet is not None:

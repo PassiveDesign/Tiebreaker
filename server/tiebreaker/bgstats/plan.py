@@ -158,6 +158,19 @@ def play_content(play: Play, sheet: sheets.Sheet | None) -> dict[str, Any]:
     return content
 
 
+def expansion_values(
+    items: Mapping[tuple[str, str], Item], play: Play
+) -> list[tuple[str, int | None]]:
+    """The expansions of a play, each once and never the game: records may have been joined."""
+    game = items[("game", play.game)].entity_id
+    found: dict[str, int | None] = {}
+    for uuid, bgg_id in play.expansions:
+        entity_id = items[("game", uuid)].entity_id
+        if entity_id != game:
+            found.setdefault(entity_id, bgg_id)
+    return list(found.items())
+
+
 def _comparable_file(
     items: Mapping[tuple[str, str], Item], play: Play, sheet: sheets.Sheet | None
 ) -> dict[str, Any]:
@@ -168,9 +181,7 @@ def _comparable_file(
             {name: store.plain(name, value) for name, value in seat.items()}
             for seat in seat_values(items, play)
         ],
-        "expansions": sorted(
-            [items[("game", game)].entity_id, bgg_id] for game, bgg_id in play.expansions
-        ),
+        "expansions": sorted(list(item) for item in expansion_values(items, play)),
         "cells": _cell_list(sheet, play),
     }
 
@@ -212,7 +223,7 @@ def _records(connection: sqlite3.Connection) -> dict[tuple[str, str], sqlite3.Ro
         # A purged play leaves its link behind, and counts as deleted here.
         rows = connection.execute(
             "SELECT l.source_uuid, l.entity_id, l.content_digest, l.entity_version,"  # noqa: S608
-            " CASE WHEN r.id IS NULL THEN l.entity_version ELSE r.version END AS version,"
+            " l.joined, CASE WHEN r.id IS NULL THEN l.entity_version ELSE r.version END AS version,"
             " CASE WHEN r.id IS NULL THEN 'purged' ELSE r.deleted_at END AS deleted_at"
             f" FROM import_links l LEFT JOIN {table} r ON r.id = l.entity_id"
             " WHERE l.source = ? AND l.kind = ?",
@@ -313,7 +324,8 @@ def plan(connection: sqlite3.Connection, export: Export) -> Plan:
             now = digest
             if older is not None and stored.startswith(DIGEST_FORMAT):
                 now = content_digest(older, DIGEST_FORMAT)
-            state = "same" if stored == now else "changed"
+            # What a joined record is called in the file says nothing about the one kept.
+            state = "same" if row["joined"] or stored == now else "changed"
         items[(kind, uuid)] = Item(kind, uuid, state, row["entity_id"], row["version"], digest)
 
     for game in export.games:
