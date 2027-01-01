@@ -27,7 +27,7 @@ def row_counts(app: FastAPI) -> list[int]:
     with app.state.database.read() as connection:
         return [
             connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608
-            for table in ("changes", "history", "sessions")
+            for table in ("changes", "history", "sessions", "imports", "plays")
         ]
 
 

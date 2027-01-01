@@ -3,10 +3,12 @@
 from pathlib import Path
 
 import argon2
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from tiebreaker import __version__
-from tiebreaker.api import accounts, health, sync
+from tiebreaker.api import accounts, health, imports, overview, plays, sync
 from tiebreaker.clock import Clock, SystemClock
 from tiebreaker.config import Settings
 from tiebreaker.db import Database
@@ -19,6 +21,13 @@ from tiebreaker.security.ratelimit import SlidingWindowLimiter
 from tiebreaker.security.setup_code import SetupCode
 
 WEB_DIR = Path(__file__).parents[2] / "web" / "dist"
+
+
+async def _bad_request(request: Request, error: Exception) -> JSONResponse:
+    """What is wrong and where, without repeating what was sent: it may be a whole export."""
+    assert isinstance(error, RequestValidationError)  # noqa: S101 - the only one registered
+    detail = [{name: item[name] for name in ("type", "loc", "msg")} for item in error.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 def create_app(
@@ -35,6 +44,7 @@ def create_app(
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    app.add_exception_handler(RequestValidationError, _bad_request)
     # The last one added is outermost: the cross-site check refuses first.
     app.add_middleware(BodyGuard)
     app.add_middleware(CsrfMiddleware)
@@ -51,6 +61,9 @@ def create_app(
     app.include_router(health.router)
     app.include_router(accounts.router)
     app.include_router(sync.router)
+    app.include_router(imports.router)
+    app.include_router(plays.router)
+    app.include_router(overview.router)
 
     # After the routers, so that the API wins. Unknown pages get the app itself.
     built = web_dir or WEB_DIR
