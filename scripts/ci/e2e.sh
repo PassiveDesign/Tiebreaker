@@ -6,7 +6,7 @@ set -euo pipefail
 image="${1:?usage: e2e.sh <image> [playwright arguments]}"
 shift
 run="tiebreaker-e2e-$$"
-servers="main fresh"
+servers="main fresh work many"
 
 fail() { echo "FAIL $1" >&2; exit 1; }
 
@@ -50,17 +50,24 @@ echo "::add-mask::$E2E_PASSPHRASE"
 export E2E_PASSPHRASE
 export E2E_MAIN_URL=http://127.0.0.1:9100
 export E2E_FRESH_URL=http://127.0.0.1:9101
+export E2E_WORK_URL=http://127.0.0.1:9102
+export E2E_MANY_URL=http://127.0.0.1:9103
 
-# Two new servers with empty data, and their setup codes. "fresh" has nobody set up.
+# New servers with empty data, and their setup codes. "fresh" has nobody set up, "main" is only
+# read, "work" is written to and "many" is given thousands of plays.
 start main 9100
 start fresh 9101
+start work 9102
+start many 9103
 E2E_MAIN_CODE="$(setup_code main)"
 E2E_FRESH_CODE="$(setup_code fresh)"
-for code in "$E2E_MAIN_CODE" "$E2E_FRESH_CODE"; do
+E2E_WORK_CODE="$(setup_code work)"
+E2E_MANY_CODE="$(setup_code many)"
+for code in "$E2E_MAIN_CODE" "$E2E_FRESH_CODE" "$E2E_WORK_CODE" "$E2E_MANY_CODE"; do
     [ -n "$code" ] || fail "no setup code in a log"
     echo "::add-mask::$code"
 done
-export E2E_MAIN_CODE E2E_FRESH_CODE
+export E2E_MAIN_CODE E2E_FRESH_CODE E2E_WORK_CODE E2E_MANY_CODE
 
 cd web
 npx playwright test "$@"

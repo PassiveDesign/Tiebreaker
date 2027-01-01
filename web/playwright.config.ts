@@ -5,6 +5,8 @@ import { defineConfig } from "@playwright/test";
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 800 };
 const pages = /shots/;
+const many = /many\.spec\.ts/;
+const others = [pages, many];
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,15 +18,18 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL: process.env.E2E_MAIN_URL, trace: "retain-on-failure" },
   projects: [
-    { name: "phone", testIgnore: pages, use: { viewport: phone, hasTouch: true } },
-    { name: "desktop", testIgnore: pages, use: { viewport: desktop } },
+    { name: "phone", testIgnore: others, use: { viewport: phone, hasTouch: true } },
+    { name: "desktop", testIgnore: others, use: { viewport: desktop } },
     // The owner's browser.
-    { name: "firefox", testIgnore: pages, use: { browserName: "firefox", viewport: phone } },
+    { name: "firefox", testIgnore: others, use: { browserName: "firefox", viewport: phone } },
     {
       name: "firefox-wide",
-      testIgnore: pages,
+      testIgnore: others,
       use: { browserName: "firefox", viewport: desktop },
     },
     { name: "shots", testMatch: /shots\.spec\.ts/ },
+    // 5,000 plays: scrolling and the speed of the statistics.
+    { name: "many", testMatch: many, use: { viewport: phone } },
+    { name: "many-firefox", testMatch: many, use: { browserName: "firefox", viewport: phone } },
   ],
 });

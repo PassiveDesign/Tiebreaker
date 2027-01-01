@@ -201,9 +201,9 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
                 {seat.name}
               </button>
               {game.hidden ? null : (
-                <span className="total" aria-label={`Total of ${seat.name}`}>
+                <output className="total" aria-label={`Total of ${seat.name}`}>
                   {total ?? "–"}
-                </span>
+                </output>
               )}
             </div>
             <input

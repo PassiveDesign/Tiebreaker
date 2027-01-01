@@ -77,7 +77,8 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="table-box">
+    // A table wider than the screen is scrolled, so the keyboard must reach it.
+    <div className="table-box" role="region" aria-label={label} tabIndex={0}>
       <table className="figures-table">
         <caption className="visually-hidden">{label}</caption>
         <thead>

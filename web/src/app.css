@@ -78,6 +78,9 @@ form.block { gap: 14px; }
   .toast-place { bottom: var(--pad); }
 }
 
+/* Five tabs on a narrow screen, also with large text. */
+.bottom-tabs a { min-width: 0; overflow: hidden; overflow-wrap: anywhere; text-align: center; }
+
 /* Choosing and filling in. */
 fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0 0; min-width: 0; }
 legend { font-weight: 600; padding: 0; overflow-wrap: anywhere; }
