@@ -32,6 +32,7 @@ node_modules/
 /web/dist/
 /build/
 playwright-report/
+web/shots/
 test-results/
 
 # Logs, OS

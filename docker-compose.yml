@@ -1,0 +1,13 @@
+services:
+  tiebreaker:
+    container_name: tiebreaker
+    image: ghcr.io/passivedesign/tiebreaker:0.1.0
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${TIEBREAKER_PORT:-8486}:${TIEBREAKER_PORT:-8486}"
+    volumes:
+      - ./config:/config
+    restart: unless-stopped
+    stop_grace_period: 15s

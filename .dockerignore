@@ -1,0 +1,18 @@
+.git
+.env*
+# Invented values only; the packaging tests read it.
+!.env.example
+LOCAL-ENV.md
+plan*.md
+research
+config
+data
+.venv
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+**/node_modules
+web/dist
+web/shots
+web/test-results

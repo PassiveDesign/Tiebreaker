@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>tiebreaker</Name>
+  <Repository>ghcr.io/passivedesign/tiebreaker:latest</Repository>
+  <Registry>https://ghcr.io/passivedesign/tiebreaker</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/PassiveDesign/Tiebreaker/issues</Support>
+  <Project>https://github.com/PassiveDesign/Tiebreaker</Project>
+  <Overview>A self-hosted board game scorer and play tracker for one household. Set /config to a direct disk path such as /mnt/cache/appdata/tiebreaker: /mnt/user is a FUSE mount, which is unsafe for the SQLite database. This version makes no backups of its own: stop the container and copy /config. Use HTTPS; see docs/HTTPS.md.</Overview>
+  <Category>HomeAutomation: Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:8486]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/PassiveDesign/Tiebreaker/main/web/public/icons/icon-512.png</Icon>
+  <Config Name="Web port" Target="8486" Default="8486" Mode="tcp" Description="The web app and the API." Type="Port" Display="always" Required="true" Mask="false">8486</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/cache/appdata/tiebreaker" Mode="rw" Description="The database. Use a direct disk path, not /mnt/user." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/appdata/tiebreaker</Config>
+  <Config Name="User ID" Target="TIEBREAKER_PUID" Default="99" Mode="" Description="The user the server runs as. Not 0." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="Group ID" Target="TIEBREAKER_PGID" Default="100" Mode="" Description="The group the server runs as. Not 0." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="Time zone" Target="TIEBREAKER_TZ" Default="UTC" Mode="" Description="For example Australia/Sydney." Type="Variable" Display="always" Required="false" Mask="false">UTC</Config>
+  <Config Name="Trusted proxies" Target="TIEBREAKER_TRUSTED_PROXIES" Default="" Mode="" Description="Addresses or networks of your reverse proxy, separated by commas." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+</Container>
