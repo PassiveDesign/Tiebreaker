@@ -1,15 +1,23 @@
+import re
 import socket
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from http.cookies import SimpleCookie
 from pathlib import Path
 
 import argon2
+import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tiebreaker.app import create_app
 from tiebreaker.config import Settings
+from tiebreaker.security.csrf import HEADER
+from tiebreaker.security.sessions import COOKIE, csrf_token
+
+PASSPHRASE = "correct horse battery staple"  # noqa: S105 - invented for tests
 
 
 class FakeClock:
@@ -57,6 +65,48 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     assert tried == [], "a test tried to use the network"
 
 
+def setup_code(app: FastAPI) -> str:
+    code = app.state.setup_code._code
+    assert isinstance(code, str) and re.fullmatch(r"[0-9a-f]{16}", code)
+    return code
+
+
+def _add_csrf_header(request: httpx2.Request) -> None:
+    """Do what the web app does: send the value bound to the current session."""
+    if HEADER in request.headers:
+        return
+    cookies = SimpleCookie(request.headers.get("cookie", ""))
+    session = cookies.get(COOKIE)
+    request.headers[HEADER] = csrf_token(session.value) if session else "no-session"
+
+
+def make_client(app: FastAPI, base_url: str = "http://testserver") -> TestClient:
+    client = TestClient(app, base_url=base_url)
+    client.event_hooks = {"request": [_add_csrf_header]}
+    return client
+
+
+@dataclass
+class Account:
+    user_id: str
+    csrf: str
+
+
+def claim(client: TestClient, app: FastAPI, username: str = "first") -> Account:
+    """Create the first account and leave the client signed in."""
+    response = client.post(
+        "/api/v1/setup",
+        json={
+            "code": setup_code(app),
+            "username": username,
+            "display_name": username.title(),
+            "password": PASSPHRASE,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return Account(response.json()["user"]["id"], response.json()["csrf_token"])
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(config_dir=tmp_path)
@@ -74,5 +124,17 @@ def app(settings: Settings, clock: FakeClock) -> FastAPI:
 
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
+    with make_client(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def raw_client(app: FastAPI) -> Iterator[TestClient]:
+    """A client that adds nothing, for playing the attacker."""
+    with TestClient(app, base_url="http://tiebreaker.example.test") as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def account(client: TestClient, app: FastAPI) -> Account:
+    return claim(client, app)
