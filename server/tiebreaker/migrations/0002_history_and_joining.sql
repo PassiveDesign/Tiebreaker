@@ -5,6 +5,8 @@ CREATE INDEX plays_history ON plays(played_on, COALESCE(entered_at, played_at, '
 CREATE INDEX plays_bin ON plays(deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX plays_place ON plays(place_id);
 CREATE INDEX play_expansions_game ON play_expansions(game_id);
+-- Who sat in a play and who won it, without reading the seats themselves.
+CREATE INDEX play_players_counted ON play_players(play_id, player_id, winner);
 
 -- A record joined with another is marked deleted, and says where it went.
 ALTER TABLE games ADD COLUMN merged_into TEXT REFERENCES games(id);

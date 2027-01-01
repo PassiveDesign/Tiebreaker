@@ -21,9 +21,11 @@ router = APIRouter(prefix="/api/v1")
 _PLAYS = {
     "games": "SELECT game_id AS id, COUNT(*) AS plays, MAX(played_on) AS last FROM plays"
     " WHERE deleted_at IS NULL GROUP BY game_id",
-    "players": "SELECT s.player_id AS id, COUNT(DISTINCT p.id) AS plays, MAX(p.played_on) AS last"
-    " FROM play_players s JOIN plays p ON p.id = s.play_id"
-    " WHERE p.deleted_at IS NULL GROUP BY s.player_id",
+    # CROSS JOIN keeps the plays outermost: once for each play and person, then counted.
+    "players": "SELECT player_id AS id, COUNT(*) AS plays, MAX(played_on) AS last FROM"
+    " (SELECT p.played_on, s.player_id FROM plays p CROSS JOIN play_players s"
+    " ON s.play_id = p.id WHERE p.deleted_at IS NULL GROUP BY p.id, s.player_id)"
+    " GROUP BY player_id",
     "places": "SELECT place_id AS id, COUNT(*) AS plays, MAX(played_on) AS last FROM plays"
     " WHERE deleted_at IS NULL GROUP BY place_id",
 }
