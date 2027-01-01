@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from tests import exports
 from tests.conftest import PASSPHRASE, Account, claim, make_client
 from tests.exports import uid
+from tiebreaker import __version__
 
 IMPORTS = "/api/v1/imports"
 PREVIEW = f"{IMPORTS}/preview"
@@ -67,7 +68,7 @@ def test_preview_then_import(client: TestClient, account: Account) -> None:
         "players": 5,
         "places": 2,
         "last_played_on": "2020-01-20",
-        "version": "0.1.0",
+        "version": __version__,
     }
     [listed] = client.get(IMPORTS).json()
     assert (listed["id"], listed["user_id"]) == (done.json()["import_id"], account.user_id)
