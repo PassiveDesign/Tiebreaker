@@ -131,6 +131,8 @@ check() {
     done
     [ -n "$nightly" ] || fail "0 no nightly backup within 180 s"
     pass "0 a nightly backup was made without being asked"
+    # Names are dated to the second, and two of one second are not ordered by which came first.
+    sleep 1
 
     house populate
     house backup
