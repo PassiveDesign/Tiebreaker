@@ -67,7 +67,7 @@ class Game:
     max_players: int | None = None
     min_minutes: int | None = None
     max_minutes: int | None = None
-    owned: bool = False  # now or before; only the check script asks, and it is never stored
+    owned: bool = False  # a copy owned now; only the check script asks, and it is never stored
 
     def content(self) -> dict[str, Any]:
         return {name: value for name, value in vars(self).items() if name not in ("uuid", "owned")}
@@ -325,10 +325,7 @@ def _game(uuid: str, read: _Reader) -> Game:
         max_players=read.positive("maxPlayerCount"),
         min_minutes=read.positive("minPlayTime"),
         max_minutes=read.positive("maxPlayTime"),
-        owned=any(
-            copy.get("statusOwned") in (True, 1) or copy.get("statusPrevOwned") in (True, 1)
-            for copy in read.items("copies")
-        ),
+        owned=any(copy.get("statusOwned") in (True, 1) for copy in read.items("copies")),
     )
 
 

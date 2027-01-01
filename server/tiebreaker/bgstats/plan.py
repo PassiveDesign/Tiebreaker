@@ -188,7 +188,7 @@ def _records(connection: sqlite3.Connection) -> dict[tuple[str, str], sqlite3.Ro
     return found
 
 
-def _play_key(
+def play_key(
     game_id: str, day: str, seats: Iterable[tuple[str | None, float | None]]
 ) -> tuple[Any, ...] | None:
     """What makes two plays look like one. ``None`` when nobody has a score."""
@@ -208,7 +208,7 @@ def _duplicates(
     for play in export.plays:
         item = items[("play", play.uuid)]
         linked.add(item.entity_id)
-        key = _play_key(
+        key = play_key(
             items[("game", play.game)].entity_id,
             play.played_on,
             ((seat["player_id"], seat["score_total"]) for seat in seat_values(items, play)),
@@ -227,7 +227,7 @@ def _duplicates(
         if row["id"] not in linked and row["played_on"] in days:
             here.setdefault(row["id"], (row, []))[1].append((row["player_id"], row["score_total"]))
     for row, seats in here.values():
-        key = _play_key(row["game_id"], row["played_on"], seats)
+        key = play_key(row["game_id"], row["played_on"], seats)
         if key in groups:
             groups[key].append((None, row["name"]))
 
