@@ -137,7 +137,7 @@ check() {
     house populate
     house backup
     documented list | tee "$work/list"
-    head -n 1 "$work/list" | grep -q -- '-asked.* 4 plays  3 games' || fail "1 the list does not show the backup"
+    head -n 1 "$work/list" | grep -q -- '-asked.* 5 plays  3 games' || fail "1 the list does not show the backup"
     before="$(house summary)"
     pass "1 backed up and listed: $(printf '%s' "$before" | python3 -c 'import json,sys; print(json.load(sys.stdin)["counts"])')"
 

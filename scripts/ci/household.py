@@ -71,7 +71,9 @@ class Server:
 
 
 def populate(server: Server) -> None:
-    """Two people, three games, a guest, a place and four plays, one of them in the bin."""
+    """Two people, three games, a guest, a place and five plays, one of them in the bin and one
+    on a score sheet.
+    """
     second = {
         "username": "second",
         "display_name": "Second",
@@ -97,6 +99,49 @@ def populate(server: Server) -> None:
         }
         plays.append(server.call("POST", "/plays", body)["play"])
     server.call("DELETE", f"/plays/{plays[-1]['id']}?version={plays[-1]['version']}")
+    sheet_play(server, games[1], people, place)
+
+
+def sheet_play(server: Server, game: str, people: list[str], place: str) -> None:
+    """So that a restore is held to sheet versions, cells and repeats too."""
+    line: dict[str, Any] = {
+        "label": "Line",
+        "labels": {},
+        "type": "number",
+        "value": None,
+        "negative": False,
+        "repeatable": True,
+        "is_extra": False,
+        "color": None,
+        "text_color": None,
+        "show_with_expansions": [],
+        "min_players": None,
+        "max_players": None,
+    }
+    section = {
+        "kind": "round",
+        "label": "Round",
+        "max_repeat": None,
+        "has_subtotal": True,
+        "hide_label": False,
+        "is_extra": False,
+        "rows": [line],
+    }
+    layout = {"format": 1, "lang": None, "score_type": "bestTotalWins", "sections": [section]}
+    body = {"game_id": game, "name": "Sheet One", "layout": layout}
+    sheet = server.call("POST", "/sheets", body)["sheet"]
+    play = {
+        "game_id": game,
+        "place_id": place,
+        "played_on": "2026-02-05",
+        "sheet_version_id": sheet["versions"][0]["id"],
+        "sheet_repeats": {"0": 2},
+        "players": [
+            {"player_id": player, "cells": {"0.0.0.0": "3+4", "0.1.0.0": str(seat)}}  # noqa: S104 - cell addresses
+            for seat, player in enumerate(people)
+        ],
+    }
+    server.call("POST", "/plays", play)
 
 
 def summary(server: Server) -> dict[str, Any]:

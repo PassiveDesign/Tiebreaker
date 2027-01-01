@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { heading, menu, passphrase, reply, signIn, url } from "./helpers";
+import { upToDate } from "./offline";
 
 test.use({ baseURL: url("many") });
 
@@ -100,18 +101,22 @@ test.beforeAll(async ({ playwright }) => {
   await context.dispose();
 });
 
-async function open(page: Page): Promise<void> {
-  await page.goto("/");
-  await signIn(page, "first", passphrase());
-  await heading(page, "Home");
-}
-
 const say = (what: string, ms: number, project: string) =>
   console.log(`TIME ${what} ${Math.round(ms)} (${project})`);
 
+/** Signed in, and with the phone's first copy made, so that it slows nothing that is timed. */
+async function open(page: Page, project: string): Promise<void> {
+  await page.goto("/");
+  await signIn(page, "first", passphrase());
+  await heading(page, "Home");
+  const began = Date.now();
+  await upToDate(page);
+  say("first-copy", Date.now() - began, project);
+}
+
 test("the history scrolls smoothly", async ({ page }, info) => {
   test.setTimeout(120_000);
-  await open(page);
+  await open(page, info.project.name);
   await menu(page, "History").click();
   await expect(page.getByRole("status").filter({ hasText: "plays" })).toHaveText("5000 plays");
   await expect(page.getByRole("list", { name: "Plays" }).getByRole("link").first()).toBeVisible();
@@ -180,11 +185,12 @@ async function press(page: Page, target: string, figures: string, value?: string
 
 test("the statistics answer within 300 ms", async ({ page }, info) => {
   test.setTimeout(180_000);
-  await open(page);
+  await open(page, info.project.name);
   const replies: [string, number][] = [];
   page.on("requestfinished", (request) => {
     const { pathname, search } = new URL(request.url());
-    if (!pathname.startsWith("/api/v1/")) return;
+    // A download of the copy is not a page waiting for its answer.
+    if (!pathname.startsWith("/api/v1/") || pathname === "/api/v1/sync") return;
     const timing = request.timing();
     replies.push([pathname + search, timing.responseEnd - timing.requestStart]);
   });
@@ -235,4 +241,30 @@ test("the statistics answer within 300 ms", async ({ page }, info) => {
   const statistics = replies.filter(([path]) => path.startsWith("/api/v1/statistics"));
   expect(statistics.length).toBeGreaterThanOrEqual(20);
   for (const [path, ms] of replies) expect.soft(ms, path).toBeLessThanOrEqual(ANSWER_MS);
+});
+
+test("the statistics come from the copy without the server", async ({ page, context }, info) => {
+  test.setTimeout(300_000);
+  await open(page, info.project.name);
+  const { games, people } = await (
+    await page.request.get(`${url("many")}/api/v1/statistics`)
+  ).json();
+  const game = games[0].game_id;
+  const [a, b] = people.map((row: { player_id: string }) => row.player_id);
+  await context.setOffline(true);
+  await expect(page.getByText(/^Offline\. /)).toBeVisible({ timeout: 60_000 });
+
+  const table = "table.figures-table tbody tr";
+  const tab = '.bottom-tabs a[href="/statistics"]';
+  const time = async (name: string, target: string, figures: string, value?: string) =>
+    say(`offline ${name}`, await press(page, target, figures, value), info.project.name);
+  await time("overview", tab, table);
+  await time("game", `a[href="/statistics/games/${game}"]`, ".facts-list dd");
+  await menu(page, "Statistics").click();
+  await expect(page.locator(table).first()).toBeVisible();
+  await time("person", `a[href="/statistics/people/${a}"]`, ".facts-list dd");
+  await menu(page, "Statistics").click();
+  await page.getByRole("link", { name: "Head-to-head" }).click();
+  await page.getByLabel("First person").selectOption(a);
+  await time("pair", ".pair .field:nth-child(2) select", ".facts-list dd", b);
 });

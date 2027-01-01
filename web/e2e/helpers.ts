@@ -33,7 +33,7 @@ export async function reply(response: APIResponse, what: string): Promise<any> {
 }
 
 /** The server as the signed-in page reaches it, for making records and checking them. */
-export function serverOf(page: Page) {
+export function serverOf(page: Pick<Page, "request">) {
   const path = (rest: string) => `${url("work")}/api/v1${rest}`;
   const send = async (method: string, rest: string, data?: unknown) => {
     const session = await reply(await page.request.get(path("/session")), "the session");

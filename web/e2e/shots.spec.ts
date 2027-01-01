@@ -23,10 +23,17 @@ const NAMES = [
   "import",
   "records",
   "bin",
+  "sheets",
+  "sheet-edit",
+  "score-sheet",
+  "play-sheet",
+  "waiting",
+  "twice",
+  "offline-home",
 ];
 
 test("takes screenshots", async ({ browser }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const made = (await screens(browser)).filter((screen) => NAMES.includes(screen.name));
   if (made.length !== NAMES.length) throw new Error("a screen is missing");
   const pages = [

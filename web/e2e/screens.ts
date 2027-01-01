@@ -1,7 +1,43 @@
 // Every screen, made ready on "work" with records of its own, for the checks and the pictures.
 import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 
-import { heading, serverOf, unique, url, workFirst } from "./helpers";
+import { heading, menu, serverOf, unique, url, workFirst } from "./helpers";
+import { server as somebody, upToDate } from "./offline";
+
+const row = (label: string, more: object = {}) => ({
+  label,
+  labels: {},
+  type: "number",
+  value: null,
+  negative: false,
+  repeatable: false,
+  is_extra: false,
+  color: null,
+  text_color: null,
+  show_with_expansions: [],
+  min_players: null,
+  max_players: null,
+  ...more,
+});
+
+function sheetLayout() {
+  const section = {
+    kind: "group",
+    label: "Main",
+    max_repeat: null,
+    has_subtotal: true,
+    hide_label: false,
+    is_extra: false,
+    rows: [
+      row("Coins", { color: "#b3261e", text_color: "#ffffff", repeatable: true }),
+      row("Penalty", { negative: true, color: "#f2c500", text_color: "#000000" }),
+      row("Bonus", { type: "checkbox", value: "3" }),
+      row("Longest", { type: "radio", value: "5", is_extra: true }),
+    ],
+  };
+  const round = { ...section, kind: "round", label: "Round", rows: [row("Points")] };
+  return { format: 1, lang: null, score_type: "bestTotalWins", sections: [section, round] };
+}
 
 export interface Screen {
   name: string;
@@ -40,6 +76,28 @@ export async function screens(
   await server.play(game.id, seats, "2025-03-01");
   const binned = await server.play(game.id, seats, "2025-04-01");
   await server.remove(`/plays/${binned.id}?version=1`);
+  // A game with a sheet of every kind of line, and one play on it.
+  const sheeted = await server.game(unique("Sheet Shown"));
+  const layout = sheetLayout();
+  const sheet = (await server.post("/sheets", { game_id: sheeted.id, name: "Shown sheet", layout }))
+    .sheet;
+  const filled = (
+    await server.post("/plays", {
+      game_id: sheeted.id,
+      played_on: "2026-03-02",
+      sheet_version_id: sheet.versions[0].id,
+      players: [
+        { player_id: one.id, cells: { "0.0.0.0": "12", "0.0.1.0": "3", "1.0.0.0": "4" } },
+        { player_id: two.id, cells: { "0.0.0.0": "9", "0.0.2.0": "5" } },
+      ],
+    })
+  ).play;
+  // The same game recorded by both logins, so that a person is asked.
+  const twice = await server.game(unique("Twice Shown"));
+  await server.play(twice.id, seats);
+  const other = await somebody("second");
+  await other.play(twice.id, seats);
+  await other.dispose();
   await context.close();
 
   const invented = JSON.stringify({
@@ -58,6 +116,15 @@ export async function screens(
   });
   const loaded = (words: string) => async (shown: Page) => {
     await expect(shown.getByText(words).first()).toBeVisible();
+  };
+
+  const pick = async (shown: Page, name: string) => {
+    await shown.getByLabel("Game", { exact: true }).fill(name);
+    await shown.getByRole("button", { name, exact: true }).click();
+  };
+  const person = async (shown: Page, name: string) => {
+    await shown.getByLabel("Add a person", { exact: true }).fill(name);
+    await shown.getByRole("button", { name, exact: true }).click();
   };
 
   return [
@@ -162,5 +229,63 @@ export async function screens(
       },
     },
     { name: "records", show: at("/records", "Games, players and places", loaded(game.name)) },
+    {
+      name: "sheets",
+      show: at(`/games/${sheeted.id}/sheets`, `Score sheets of ${sheeted.name}`, loaded("usual")),
+    },
+    {
+      name: "sheet-edit",
+      show: async (shown) => {
+        await at(`/sheets/${sheet.id}/edit`, "Change a sheet", loaded("Add a group"))(shown);
+        await shown.locator("summary").filter({ hasText: "Coins" }).click();
+      },
+    },
+    {
+      name: "score-sheet",
+      show: async (shown) => {
+        await at("/play", "Play", loaded("Start scoring"))(shown);
+        const change = shown.getByRole("button", { name: "Change the game" });
+        if (await change.count()) await change.click();
+        await pick(shown, sheeted.name);
+        const remove = shown.getByRole("button", { name: /^Remove / });
+        while (await remove.count()) await remove.first().click();
+        for (const name of [one.name, two.name]) await person(shown, name);
+        await expect(shown.getByRole("radio", { name: /Shown sheet/ })).toBeChecked();
+        await shown.getByRole("button", { name: "Start scoring" }).click();
+        await heading(shown, sheeted.name);
+        await shown.getByLabel(`Coins of ${one.name}`).fill("12");
+      },
+    },
+    {
+      name: "play-sheet",
+      show: at(`/plays/${filled.id}`, sheeted.name, loaded("Shown sheet")),
+    },
+    {
+      name: "waiting",
+      show: async (shown) => {
+        await shown.goto("/");
+        await upToDate(shown);
+        await shown.context().setOffline(true);
+        await shown.getByRole("link", { name: "Record a past play" }).click();
+        await pick(shown, game.name);
+        await person(shown, one.name);
+        await shown.getByRole("button", { name: "Record the play" }).click();
+        await heading(shown, game.name);
+        await menu(shown, "Home").click();
+        await shown.getByRole("link", { name: "1 waiting to upload" }).click();
+        await heading(shown, "Waiting to upload");
+        await expect(shown.getByRole("list", { name: "Waiting" })).toContainText(game.name);
+      },
+    },
+    { name: "twice", show: at("/twice", "Two plays may be one game", loaded("Keep this one")) },
+    {
+      name: "offline-home",
+      show: async (shown) => {
+        await shown.goto("/");
+        await upToDate(shown);
+        await shown.context().setOffline(true);
+        await expect(shown.getByText(/^Offline\. /)).toBeVisible({ timeout: 60_000 });
+      },
+    },
   ];
 }

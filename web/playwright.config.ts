@@ -16,7 +16,8 @@ export default defineConfig({
   globalTimeout: 20 * 60 * 1000,
   globalSetup: "./e2e/global-setup.ts",
   reporter: [["list"]],
-  use: { baseURL: process.env.E2E_MAIN_URL, trace: "retain-on-failure" },
+  // Only the phones of offline.ts have the worker.
+  use: { baseURL: process.env.E2E_MAIN_URL, trace: "retain-on-failure", serviceWorkers: "block" },
   projects: [
     { name: "phone", testIgnore: others, use: { viewport: phone, hasTouch: true } },
     { name: "desktop", testIgnore: others, use: { viewport: desktop } },
