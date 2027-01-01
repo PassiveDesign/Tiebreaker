@@ -264,12 +264,14 @@ export function Records() {
               <li key={item.id} className="check-row">
                 <b>{item.name}</b>
                 <span className="muted">{count(item.plays, "play")}</span>
-                <button type="button" onClick={() => setOpen({ what: "rename", table, id: item.id })}>
-                  Rename<span className="visually-hidden"> {item.name}</span>
-                </button>
-                <button type="button" onClick={() => setOpen({ what: "join", table, id: item.id })}>
-                  Join<span className="visually-hidden"> {item.name}</span>
-                </button>
+                <span className="together">
+                  <button type="button" onClick={() => setOpen({ what: "rename", table, id: item.id })}>
+                    Rename<span className="visually-hidden"> {item.name}</span>
+                  </button>
+                  <button type="button" onClick={() => setOpen({ what: "join", table, id: item.id })}>
+                    Join<span className="visually-hidden"> {item.name}</span>
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
