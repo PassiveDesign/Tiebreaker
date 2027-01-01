@@ -5,11 +5,15 @@ import { ToastProvider } from "./parts/Toast";
 import { Link, match, useRoute } from "./router";
 import { Bin } from "./screens/Bin";
 import { EditPlay } from "./screens/EditPlay";
+import { GameStatistics } from "./screens/GameStatistics";
+import { HeadToHead } from "./screens/HeadToHead";
 import { History } from "./screens/History";
 import { Home } from "./screens/Home";
 import { PastPlay } from "./screens/PastPlay";
+import { PersonStatistics } from "./screens/PersonStatistics";
 import { Play } from "./screens/Play";
 import { Score } from "./screens/Score";
+import { Statistics } from "./screens/Statistics";
 import { PlayPage } from "./screens/PlayPage";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
@@ -21,6 +25,7 @@ const PAGES: readonly [to: string, label: string, under: readonly string[]][] = 
   ["/", "Home", []],
   ["/play", "Play", ["/past"]],
   ["/history", "History", ["/plays", "/bin"]],
+  ["/statistics", "Statistics", ["/statistics"]],
   ["/settings", "Settings", []],
 ];
 
@@ -75,6 +80,10 @@ const SCREENS: readonly [string, Screen][] = [
   ["/plays/:id", ({ id }) => <PlayPage id={id!} />],
   ["/plays/:id/edit", ({ id }) => <EditPlay id={id!} />],
   ["/bin", () => <Bin />],
+  ["/statistics", () => <Statistics />],
+  ["/statistics/games/:id", ({ id }) => <GameStatistics id={id!} />],
+  ["/statistics/people/:id", ({ id }) => <PersonStatistics id={id!} />],
+  ["/statistics/head-to-head", () => <HeadToHead />],
   ["/settings", () => <Settings />],
 ];
 
