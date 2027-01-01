@@ -8,6 +8,8 @@ import { dayWords } from "../src/lib/words";
 import { Home } from "../src/screens/Home";
 import { drawing } from "./drawn";
 
+vi.mock("../src/session", () => ({ useSession: () => ({ user: { id: "u1" }, users: [] }) }));
+
 let page: ReturnType<typeof drawing>;
 
 beforeEach(() => {
@@ -22,14 +24,13 @@ afterEach(() => {
 const figures = () => [...page.box.querySelectorAll("dl dd")].map((value) => value.textContent);
 
 function answers(plays: number, last: string | null) {
-  vi.spyOn(api, "get").mockResolvedValue({
-    plays,
-    games: 6,
-    players: 5,
-    places: 2,
-    last_played_on: last,
-    version: "0.1.0",
-  } as never);
+  const figures = { plays, games: 6, players: 5, places: 2, last_played_on: last };
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/overview") return { ...figures, version: "0.2.0" } as never;
+    if (path === "/backups") return { attention: "failed" } as never;
+    if (path === "/records") return { games: [] } as never;
+    return { items: [] } as never;
+  });
 }
 
 describe("home", () => {
@@ -38,6 +39,8 @@ describe("home", () => {
     await page.draw(createElement(Home));
     expect(page.box.textContent).toContain("No plays yet.");
     expect(figures()).toEqual(["0", "6", "5", "2"]);
+    expect(page.box.querySelector('a[href="/import"]')).not.toBeNull();
+    expect(page.box.textContent).toContain("The last backup failed");
   });
 
   it("shows the figures and the last day played", async () => {

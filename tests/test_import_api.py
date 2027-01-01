@@ -234,3 +234,29 @@ def test_a_failure_names_nothing(
         for private in PRIVATE:
             assert private not in response.text
             assert private not in caplog.text
+
+
+def test_changes_are_shown_in_words(client: TestClient, account: Account) -> None:
+    send(client, exports.everything())
+    later = exports.later()
+    changed = later["plays"][0]
+    # Moved to a game that is new in the file, with another score and place.
+    later["games"].append(exports.game(900, "Brand New Game"))
+    changed["gameRefId"] = 900
+    changed["locationRefId"] = 502
+    changed["playerScores"][0]["score"] = "1+2"
+    shown = preview(client, later)
+    [change] = shown["changed"]
+    assert change["label"] == "Brand New Game, 2020-01-01"
+    words = {item["field"]: (item["old"], item["new"]) for item in change["shown"]}
+    assert words["Game"] == ("Example Game 1", "Brand New Game")
+    assert words["Place"] == ("Place One", "Place Two")
+    assert words["People"][0].startswith("Player One 39, won; Player Two 20")
+    assert words["People"][1].startswith("Player One 3, won")
+    assert words["Notes"] == ("nothing", "A comment added later")
+    fields = change["fields"]
+    ids = [fields["game_id"]["old"], fields["game_id"]["new"], fields["place_id"]["new"]]
+    ids += [seat["player_id"] for seat in fields["players"]["new"]]
+    text = str(change["shown"])
+    assert not [entity_id for entity_id in ids if entity_id in text]
+    assert all(odd["label"] for odd in shown["odd"])

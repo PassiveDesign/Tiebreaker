@@ -9,9 +9,11 @@ import { GameStatistics } from "./screens/GameStatistics";
 import { HeadToHead } from "./screens/HeadToHead";
 import { History } from "./screens/History";
 import { Home } from "./screens/Home";
+import { Import } from "./screens/Import";
 import { PastPlay } from "./screens/PastPlay";
 import { PersonStatistics } from "./screens/PersonStatistics";
 import { Play } from "./screens/Play";
+import { Records } from "./screens/Records";
 import { Score } from "./screens/Score";
 import { Statistics } from "./screens/Statistics";
 import { PlayPage } from "./screens/PlayPage";
@@ -26,7 +28,7 @@ const PAGES: readonly [to: string, label: string, under: readonly string[]][] = 
   ["/play", "Play", ["/past"]],
   ["/history", "History", ["/plays", "/bin"]],
   ["/statistics", "Statistics", ["/statistics"]],
-  ["/settings", "Settings", []],
+  ["/settings", "Settings", ["/import", "/records"]],
 ];
 
 export function tabOf(path: string): string | undefined {
@@ -85,6 +87,8 @@ const SCREENS: readonly [string, Screen][] = [
   ["/statistics/people/:id", ({ id }) => <PersonStatistics id={id!} />],
   ["/statistics/head-to-head", () => <HeadToHead />],
   ["/settings", () => <Settings />],
+  ["/import", () => <Import />],
+  ["/records", () => <Records />],
 ];
 
 function screen(path: string): ReactNode {

@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from tiebreaker.bgstats.plan import Plan, plan
 from tiebreaker.bgstats.read import BadExport, Export, read
+from tiebreaker.bgstats.words import Words
 from tiebreaker.bgstats.write import Refused, write
 from tiebreaker.clock import ClockDep
 from tiebreaker.db import DatabaseDep
@@ -111,6 +112,7 @@ def preview(body: Preview, user: CurrentUser, database: DatabaseDep) -> dict[str
         export = _read(body.text)
         with database.read() as connection:
             found = plan(connection, export)
+            words = Words(connection, export, found)
         return {
             "digest": found.digest,
             "app_version": export.app_version,
@@ -121,7 +123,9 @@ def preview(body: Preview, user: CurrentUser, database: DatabaseDep) -> dict[str
                 {
                     "kind": change.kind,
                     "uuid": change.uuid,
+                    "label": words.label(change.kind, change.uuid),
                     "fields": change.fields,
+                    "shown": words.shown(change),
                     "edited_here": change.edited_here,
                 }
                 for change in found.changed
@@ -131,7 +135,7 @@ def preview(body: Preview, user: CurrentUser, database: DatabaseDep) -> dict[str
             "unknown_players": found.unknown_players,
             "without_winner": found.without_winner,
             "ignored": found.ignored,
-            "odd": [asdict(odd) for odd in found.odd],
+            "odd": [asdict(odd) | {"label": words.label(odd.kind, odd.uuid)} for odd in found.odd],
             "left_out": found.left_out,
             "deleted_objects": found.deleted_objects,
         }
