@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { api, messageOf } from "../api/client";
 import { useLoad } from "../api/load";
-import type { PlayReply } from "../api/types";
+import type { PlayReply, Records } from "../api/types";
 import { correctionBody, draftOf, seatName } from "../lib/playform";
 import { dayWords } from "../lib/words";
 import { Confirm } from "../parts/Confirm";
@@ -11,6 +11,7 @@ import { EmptyPage } from "../parts/EmptyPage";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
 import { NeedsConnection, ServerButton, ServerLink } from "../parts/ServerButton";
+import { SheetView } from "../parts/SheetView";
 import { useToast } from "../parts/Toast";
 import { Link, navigate } from "../router";
 
@@ -19,6 +20,7 @@ export function PlayPage({ id }: { id: string }) {
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState("");
   const toast = useToast();
+  const records = useLoad<Records>("/records");
 
   if (error || !data) {
     return (
@@ -121,9 +123,7 @@ export function PlayPage({ id }: { id: string }) {
           </li>
         ))}
       </ul>
-      {play.sheet_version_id ? (
-        <p>Scored on a sheet. Sheets are shown from version 0.3.0.</p>
-      ) : null}
+      <SheetView reply={data} games={records.data?.games ?? []} />
       <ErrorNote message={problem} />
       {play.waiting ? (
         <div className="actions">

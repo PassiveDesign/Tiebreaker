@@ -9,6 +9,7 @@ import {
   everybody,
   missing,
   newBody,
+  scoreOf,
   suggested,
   tick,
   ticked,
@@ -23,6 +24,8 @@ import { reopen } from "../local/queue";
 import { EmptyPage } from "../parts/EmptyPage";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { Pad } from "../parts/Pad";
+import { SheetScoring } from "../parts/SheetScoring";
 import {
   discard,
   elapsed,
@@ -34,8 +37,6 @@ import {
 } from "../play/drafts";
 import { Link, navigate } from "../router";
 import { useSession } from "../session";
-
-const KEYS = ["7", "8", "9", "+", "4", "5", "6", "−", "1", "2", "3", ".", "0"];
 
 /** The screen stays on while scoring, where the browser allows it. */
 function useAwake() {
@@ -126,6 +127,7 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
   const rule = rules ?? draft.rule ?? {};
   const winners = ticked(draft, rule);
   const leading = suggested(draft, rule);
+  const sheet = draft.sheet ?? null;
 
   // Saved on every change.
   const change = (next: Game) => {
@@ -139,10 +141,6 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
       seats: draft.seats.map((seat) => (seat.key === key ? { ...seat, ...more } : seat)),
     });
 
-  function press(seat: SeatDraft, key: string) {
-    const typed = key === "−" ? "-" : key;
-    seatChange(seat.key, { score: seat.score + typed });
-  }
   function next(seat: SeatDraft) {
     const at = draft.seats.findIndex((other) => other.key === seat.key);
     setCurrent(draft.seats[(at + 1) % draft.seats.length]!.key);
@@ -218,7 +216,7 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
         <p role="status">Leading: {leading.map((at) => draft.seats[at]!.name).join(", ")}</p>
       )}
       {draft.seats.map((seat) => {
-        const total = parse(seat.score).total;
+        const total = parse(scoreOf(draft, seat)).total;
         const open = current === seat.key;
         return (
           <div
@@ -237,37 +235,26 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
                 </output>
               )}
             </div>
-            <input
-              className="score"
-              aria-label={`Score of ${seat.name}`}
-              inputMode="none"
-              autoComplete="off"
-              maxLength={500}
-              value={seat.score}
-              onFocus={() => setCurrent(seat.key)}
-              onChange={(e) => seatChange(seat.key, { score: e.target.value })}
-            />
-            {open ? (
-              <div className="pad" role="group" aria-label={`Keys for ${seat.name}`}>
-                {KEYS.map((key) => (
-                  <button key={key} type="button" onClick={() => press(seat, key)}>
-                    {key}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  aria-label="Delete the last character"
-                  onClick={() => seatChange(seat.key, { score: seat.score.slice(0, -1) })}
-                >
-                  ⌫
-                </button>
-                <button type="button" onClick={() => seatChange(seat.key, { score: "" })}>
-                  C
-                </button>
-                <button type="button" className="wide" onClick={() => next(seat)}>
-                  Next person
-                </button>
-              </div>
+            {sheet ? null : (
+              <input
+                className="score"
+                aria-label={`Score of ${seat.name}`}
+                inputMode="none"
+                autoComplete="off"
+                maxLength={500}
+                value={seat.score}
+                onFocus={() => setCurrent(seat.key)}
+                onChange={(e) => seatChange(seat.key, { score: e.target.value })}
+              />
+            )}
+            {open && !sheet ? (
+              <Pad
+                name={seat.name}
+                value={seat.score}
+                onChange={(score) => seatChange(seat.key, { score })}
+                next="Next person"
+                onNext={() => next(seat)}
+              />
             ) : null}
             <details>
               <summary>More about {seat.name}</summary>
@@ -285,6 +272,12 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
           </div>
         );
       })}
+      <SheetScoring
+        draft={draft}
+        games={records.games}
+        hidden={game.hidden}
+        onChange={edit}
+      />
       {finishing ? (
         <form className="block" onSubmit={(event) => void save(event)} noValidate>
           <h2>Finish</h2>

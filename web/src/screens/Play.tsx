@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { useLoad } from "../api/load";
 import type { GameRecord, PlayReply, Records } from "../api/types";
 import { newId } from "../lib/id";
-import { emptyDraft, newSeat, seatName, type PlayDraft } from "../lib/playform";
+import { emptyDraft, forGame, newSeat, seatName, type PlayDraft } from "../lib/playform";
 import { count, dayWords } from "../lib/words";
 import { ExpansionChoice, GameChoice, PersonChoice, PlaceChoice } from "../parts/Choose";
 import { Confirm } from "../parts/Confirm";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
+import { SheetChoice } from "../parts/SheetChoice";
 import { discard, keep, useGames, type Game } from "../play/drafts";
 import { Link, navigate, useRoute } from "../router";
 import { useSession } from "../session";
@@ -29,7 +30,11 @@ export function startFrom(from: PlayReply | undefined, again: boolean): PlayDraf
     seats,
     place_id: play.place_id,
     ...(again
-      ? { game_id: play.game_id, expansions: play.expansions.map((item) => item.game_id) }
+      ? {
+          game_id: play.game_id,
+          expansions: play.expansions.map((item) => item.game_id),
+          prefer_sheet: from.sheet?.sheet_id,
+        }
       : {}),
   };
 }
@@ -50,6 +55,8 @@ function NewPlay({
   const [adding, setAdding] = useState(0);
   const onAdding = (on: boolean) => setAdding((now) => now + (on ? 1 : -1));
   const set = (more: Partial<PlayDraft>) => setDraft((now) => ({ ...now, ...more }));
+  /** Until the game's sheets were read, which one to score on is not known. */
+  const choosing = !!draft.game_id && draft.sheet === undefined;
 
   async function start() {
     const chosen = records.games.find((game) => game.id === draft.game_id);
@@ -75,9 +82,19 @@ function NewPlay({
         reload={reload}
         value={draft.game_id}
         onChoose={(game) =>
-          set({ game_id: game.id, game_name: game.name, rule: ruleOf(game) })
+          setDraft((now) => ({
+            ...forGame(now, game.id),
+            game_name: game.name,
+            rule: ruleOf(game),
+          }))
         }
         onAdding={onAdding}
+      />
+      <SheetChoice
+        game={draft.game_id}
+        value={draft.sheet}
+        prefer={draft.prefer_sheet}
+        onChange={(sheet) => set({ sheet })}
       />
       <ExpansionChoice
         records={records}
@@ -122,7 +139,7 @@ function NewPlay({
         <button
           type="button"
           className="primary"
-          disabled={adding > 0}
+          disabled={adding > 0 || choosing}
           onClick={() => void start()}
         >
           Start scoring

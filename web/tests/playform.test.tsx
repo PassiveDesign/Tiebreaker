@@ -11,6 +11,9 @@ import {
   newBody,
   newSeat,
   type PlayDraft,
+  recorded,
+  scoreOf,
+  withCells,
 } from "../src/lib/playform";
 import { drawing, typeInto } from "./drawn";
 import { records, reply } from "./sample";
@@ -138,5 +141,94 @@ describe("play form", () => {
     expect(won(correctionBody(1, now, records.games[1]!))).toEqual([true]);
     await press("Everybody lost");
     expect(won(correctionBody(1, now, records.games[1]!))).toEqual([false]);
+  });
+});
+
+const blankRow = {
+  labels: {},
+  type: "number" as const,
+  value: null,
+  negative: false,
+  repeatable: false,
+  is_extra: false,
+  color: null,
+  text_color: null,
+  show_with_expansions: [],
+  min_players: null,
+  max_players: null,
+};
+
+describe("correcting a play scored on a sheet", () => {
+  const line = { ...blankRow, label: "A" };
+  const sheet = {
+    sheet_id: "s",
+    version_id: "v",
+    name: "S",
+    number: 1,
+    is_latest: true,
+    expansion_bgg_ids: [],
+    layout: {
+      format: 1 as const,
+      lang: null,
+      score_type: null,
+      sections: [
+        {
+          kind: "group" as const,
+          label: "",
+          max_repeat: null,
+          has_subtotal: false,
+          hide_label: false,
+          is_extra: false,
+          rows: [line, { ...line, label: "B" }],
+        },
+      ],
+    },
+  };
+  const cell = (play_player_id: string, address: string, value_text: string) => ({
+    play_player_id,
+    source_key: null,
+    cell: address,
+    value_text,
+    value_total: null,
+  });
+  // One seat recorded as a sum, one as a number its cells do not give.
+  const opened = {
+    ...reply,
+    sheet,
+    play: {
+      ...reply.play,
+      sheet_version_id: "v",
+      cells: [cell("s1", "0.0.0.0", "27"), cell("s2", "0.0.0.0", "27")],
+      players: [
+        { ...reply.play.players[0]!, score_text: "23+4" },
+        { ...reply.play.players[1]!, score_text: "30" },
+      ],
+    },
+  };
+  const bodyOf = (draft: PlayDraft) => correctionBody(3, draft, records.games[0]!);
+  const sent = (draft: PlayDraft) =>
+    bodyOf(draft).players.map((seat) => [seat.score_text, "cells" in seat]);
+
+  it("sends no cells when only the notes are corrected", () => {
+    const draft = { ...draftOf(opened), comments: "A note" };
+    expect(sent(draft)).toEqual([
+      ["23+4", false],
+      ["30", false],
+    ]);
+    expect(recorded(draft, draft.seats[1]!)).toBe("Recorded as 30; the sheet adds up to 27");
+    expect(recorded(draft, draft.seats[0]!)).toBe("");
+  });
+
+  it("sends the cells of the seat that changed, and shows its new total", () => {
+    const draft = draftOf(opened);
+    const changed = withCells(draft, [{ seat: "s1", address: "0.0.1.0", text: "2" }]);
+    expect(scoreOf(changed, changed.seats[0]!)).toBe("29");
+    expect(sent(changed)).toEqual([
+      ["29", true],
+      ["30", false],
+    ]);
+    expect(changed.seats[0]!.score).toBe("23+4");
+    const back = withCells(changed, [{ seat: "s1", address: "0.0.1.0", text: "" }]);
+    expect(sent(back)).toEqual(sent(draft));
   });
 });

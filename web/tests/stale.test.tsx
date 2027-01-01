@@ -80,4 +80,37 @@ describe("Use mine", () => {
     expect(body.version).toBe(4);
     expect(body.players.map((seat) => seat.seat_id)).toEqual(["s1", null]);
   });
+
+  it("keeps the other's cells and score for a seat on a sheet nobody here touched", async () => {
+    const layout = { format: 1, lang: null, score_type: null, sections: [] };
+    const sheet = {
+      sheet_id: "s",
+      version_id: "v",
+      name: "S",
+      number: 1,
+      is_latest: true,
+      layout,
+      expansion_bgg_ids: [],
+    };
+    const opened = { ...reply, sheet };
+    vi.spyOn(api, "get").mockImplementation(async (path: string) =>
+      path === "/records" ? (records as never) : (opened as never),
+    );
+    const players = reply.play.players.map((seat) => ({ ...seat, score_text: "50" }));
+    const theirs = { ...opened, play: { ...reply.play, version: 4, players } };
+    const put = vi
+      .spyOn(api, "put")
+      .mockRejectedValueOnce(
+        new ApiError(409, "stale_version", "Changed", [], { current: theirs, conflicts: [] }),
+      )
+      .mockResolvedValue({} as never);
+    await page.draw(createElement(EditPlay, { id: "y1" }));
+    await press("Save");
+    await press("Use mine");
+    const body = put.mock.calls[1]![1] as { players: Record<string, unknown>[] };
+    expect(body.players.map((seat) => [seat.score_text, "cells" in seat])).toEqual([
+      ["50", false],
+      ["50", false],
+    ]);
+  });
 });

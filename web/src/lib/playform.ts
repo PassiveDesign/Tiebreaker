@@ -2,6 +2,7 @@
 import type { Layout, Play, PlayReply } from "../api/types";
 import { newId } from "./id";
 import { parse } from "./scores";
+import { total as sheetTotal, type Cells } from "./sheet";
 import { today } from "./words";
 import { suggestWinners, type Rule } from "./winners";
 
@@ -16,7 +17,9 @@ export interface SeatDraft {
   role: string;
   start_player: boolean;
   new_to_game: boolean;
-  cells?: Record<string, string>;
+  cells?: Cells;
+  /** The cells the server has for this seat, as the play was opened. */
+  stored?: Cells;
 }
 
 /** The sheet a play is scored on, copied into it at the start. */
@@ -42,6 +45,8 @@ export interface PlayDraft {
   /** Whether the person has chosen the winners of a new play. */
   chosen: boolean;
   sheet?: DraftSheet | null;
+  /** The sheet to offer first, when a play is played again. */
+  prefer_sheet?: string;
   repeats?: Record<string, number>;
   /** The game's name and rules as they were at the start, for when its record is gone. */
   game_name?: string;
@@ -85,8 +90,25 @@ export function seatName(reply: PlayReply, seat: Play["players"][number]): strin
 }
 
 export function draftOf(reply: PlayReply): PlayDraft {
-  const { play } = reply;
+  const { play, sheet } = reply;
+  const cellsOf = (seat: string): Cells =>
+    Object.fromEntries(
+      play.cells
+        .filter((cell) => cell.play_player_id === seat)
+        .map((cell) => [cell.cell, cell.value_text]),
+    );
   return {
+    ...(sheet
+      ? {
+          sheet: {
+            sheet_id: sheet.sheet_id,
+            version_id: sheet.version_id,
+            name: sheet.name,
+            layout: sheet.layout,
+          },
+          repeats: { ...play.sheet_repeats },
+        }
+      : {}),
     game_id: play.game_id,
     place_id: play.place_id,
     played_on: play.played_on,
@@ -106,16 +128,81 @@ export function draftOf(reply: PlayReply): PlayDraft {
       role: seat.role ?? "",
       start_player: seat.start_player,
       new_to_game: seat.new_to_game,
+      ...(sheet ? { cells: cellsOf(seat.id), stored: cellsOf(seat.id) } : {}),
     })),
     together: play.players.some((seat) => seat.winner),
     chosen: true,
   };
 }
 
+const written = (cells: Cells | undefined) =>
+  JSON.stringify(
+    Object.entries(cells ?? {})
+      .flatMap(([address, text]) => {
+        const found = parse(text).text;
+        return found === null ? [] : [[address, found]];
+      })
+      .sort(([a], [b]) => (a! < b! ? -1 : 1)),
+  );
+
+/** Whether a seat's cells are no longer those the server has (a new seat has none). */
+export const changedCells = (seat: SeatDraft): boolean =>
+  written(seat.cells) !== written(seat.stored);
+
+/**
+ * The score of a seat as shown: what was recorded or typed, until a cell differs; then what the
+ * cells add up to. The sum is never written into the seat.
+ */
+export function scoreOf(draft: PlayDraft, seat: SeatDraft): string {
+  if (!draft.sheet || !changedCells(seat)) return seat.score;
+  const sum = sheetTotal(draft.sheet.layout, seat.cells ?? {});
+  return sum === null ? "" : String(sum);
+}
+
+/** The draft with these cells of the sheet changed; "" clears one. */
+export function withCells(
+  draft: PlayDraft,
+  changes: readonly { seat: string; address: string; text: string }[],
+): PlayDraft {
+  return {
+    ...draft,
+    seats: draft.seats.map((seat) => {
+      const mine = changes.filter((change) => change.seat === seat.key);
+      if (!mine.length) return seat;
+      const cells = { ...seat.cells };
+      for (const { address, text } of mine) {
+        if (text) cells[address] = text;
+        else delete cells[address];
+      }
+      return { ...seat, cells };
+    }),
+  };
+}
+
+/** The draft for another game: a sheet and its cells belong to the game they were made for. */
+export function forGame(draft: PlayDraft, game_id: string): PlayDraft {
+  if (draft.game_id === game_id) return draft;
+  const { sheet: _, repeats: __, prefer_sheet: ___, ...rest } = draft;
+  return {
+    ...rest,
+    game_id,
+    expansions: draft.expansions.filter((id) => id !== game_id),
+    seats: draft.seats.map(({ cells: ____, stored: _____, ...seat }) => seat),
+  };
+}
+
+/** When a recorded score is not what its cells add up to, both, in words. */
+export function recorded(draft: PlayDraft, seat: SeatDraft): string {
+  if (!draft.sheet || !seat.stored || changedCells(seat)) return "";
+  const sum = sheetTotal(draft.sheet.layout, seat.stored);
+  if (sum === null || !seat.score.trim() || parse(seat.score).total === sum) return "";
+  return `Recorded as ${seat.score}; the sheet adds up to ${sum}`;
+}
+
 /** The seats the scores say have won. */
 export function suggested(draft: PlayDraft, game: Rule): number[] | null {
   const seats = draft.seats.map((seat) => ({
-    total: parse(seat.score).total,
+    total: parse(scoreOf(draft, seat)).total,
     team: seat.team.trim() || null,
   }));
   return suggestWinners(game, seats);
@@ -184,9 +271,9 @@ const shared = (draft: PlayDraft) => ({
   expansions: draft.expansions,
 });
 
-const seatBody = (seat: SeatDraft) => ({
+const seatBody = (draft: PlayDraft, seat: SeatDraft) => ({
   player_id: seat.player_id,
-  score_text: seat.score.trim() ? seat.score : null,
+  score_text: scoreOf(draft, seat).trim() ? scoreOf(draft, seat) : null,
   team: seat.team.trim() || null,
   role: seat.role.trim() || null,
   start_player: seat.start_player,
@@ -207,7 +294,7 @@ export function newBody(id: string, draft: PlayDraft, game: Rule, times: Times) 
     id,
     ...shared(draft),
     players: draft.seats.map((seat, position) => ({
-      ...seatBody(seat),
+      ...seatBody(draft, seat),
       winner: shown[position]!,
       ...(sheet ? { cells: seat.cells ?? {} } : {}),
     })),
@@ -226,8 +313,10 @@ export function correctionBody(version: number, draft: PlayDraft, game: Rule = {
     ignored: draft.ignored,
     players: draft.seats.map((seat, position) => ({
       seat_id: seat.seat_id,
-      ...seatBody(seat),
+      ...seatBody(draft, seat),
       winner: shown[position]!,
+      ...(draft.sheet && changedCells(seat) ? { cells: seat.cells ?? {} } : {}),
     })),
+    ...(draft.sheet ? { sheet_repeats: draft.repeats ?? {} } : {}),
   };
 }

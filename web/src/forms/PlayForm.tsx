@@ -4,6 +4,9 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { Records } from "../api/types";
 import {
   everybody,
+  forGame,
+  recorded,
+  scoreOf,
   missing,
   newSeat,
   suggested,
@@ -15,6 +18,8 @@ import {
 import { parse } from "../lib/scores";
 import { ExpansionChoice, GameChoice, PersonChoice, PlaceChoice } from "../parts/Choose";
 import { ErrorNote } from "../parts/ErrorNote";
+import { SheetChoice } from "../parts/SheetChoice";
+import { SheetScoring } from "../parts/SheetScoring";
 import { Field } from "./Field";
 
 export function PlayForm({
@@ -81,16 +86,20 @@ export function PlayForm({
         reload={reload}
         value={draft.game_id}
         onChoose={(chosen) => {
-          const next = {
-            ...draft,
-            game_id: chosen.id,
-            expansions: draft.expansions.filter((id) => id !== chosen.id),
-          };
+          const next = forGame(draft, chosen.id);
           // Ticks for a competitive game become the one result, which the person then sees.
           const becomesShared = !fresh && chosen.cooperative && !game?.cooperative;
           onChange(becomesShared ? everybody(next, winners.some(Boolean)) : next);
         }}
       />
+      {fresh ? (
+        <SheetChoice
+          game={draft.game_id}
+          value={draft.sheet}
+          prefer={draft.prefer_sheet}
+          onChange={(sheet) => set({ sheet })}
+        />
+      ) : null}
       {text("Day", draft.played_on, (played_on) => set({ played_on }), "date")}
       <ExpansionChoice
         records={records}
@@ -108,7 +117,8 @@ export function PlayForm({
       <fieldset className="block">
         <legend>People</legend>
         {draft.seats.map((seat, position) => {
-          const total = parse(seat.score).total;
+          const total = parse(scoreOf(draft, seat)).total;
+          const differs = recorded(draft, seat);
           return (
             <div key={seat.key} className="seat" role="group" aria-label={seat.name}>
               <div className="seat-head">
@@ -120,10 +130,19 @@ export function PlayForm({
                   Remove {seat.name}
                 </button>
               </div>
-              {text(`Score of ${seat.name}`, seat.score, (score) => setSeat(seat.key, { score }))}
-              {total !== null && String(total) !== seat.score.trim() ? (
-                <span className="muted">Total {total}</span>
-              ) : null}
+              {draft.sheet ? (
+                <output aria-label={`Total of ${seat.name}`}>Total {total ?? "–"}</output>
+              ) : (
+                <>
+                  {text(`Score of ${seat.name}`, seat.score, (score) =>
+                    setSeat(seat.key, { score }),
+                  )}
+                  {total !== null && String(total) !== seat.score.trim() ? (
+                    <span className="muted">Total {total}</span>
+                  ) : null}
+                </>
+              )}
+              {differs ? <span className="muted">{differs}</span> : null}
               {game?.cooperative ? null : (
                 <label className="check-row">
                   <input
@@ -157,6 +176,7 @@ export function PlayForm({
           onChoose={(id, name) => set({ seats: [...draft.seats, newSeat(id, name)] })}
         />
       </fieldset>
+      <SheetScoring draft={draft} games={records.games} onChange={onChange} />
       {game?.cooperative ? (
         <fieldset className="block">
           <legend>Result</legend>

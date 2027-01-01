@@ -6,7 +6,7 @@ import { useLoad } from "../api/load";
 import type { PlayReply, Records } from "../api/types";
 import { PlayForm } from "../forms/PlayForm";
 import { useSave } from "../forms/useSave";
-import { correctionBody, draftOf } from "../lib/playform";
+import { changedCells, correctionBody, draftOf } from "../lib/playform";
 import { EmptyPage } from "../parts/EmptyPage";
 import { Heading } from "../parts/Heading";
 import { NeedsConnection, useOnline } from "../parts/ServerButton";
@@ -30,22 +30,27 @@ function Editing({
   const online = useOnline();
 
   /** The seats the server had when it last refused a save. */
-  const theirs = useRef<Set<string> | null>(null);
+  const theirs = useRef<Map<string, string | null> | null>(null);
 
   const send = async (version: number) => {
     const game = records.games.find((item) => item.id === draft.game_id);
     const body = correctionBody(version, draft, game);
-    // A seat the other person removed goes as a new one.
     const held = theirs.current;
-    const players = body.players.map((seat) =>
-      held && seat.seat_id && !held.has(seat.seat_id) ? { ...seat, seat_id: null } : seat,
-    );
+    const players = body.players.map((seat, at) => {
+      if (!held || !seat.seat_id) return seat;
+      // A seat the other person removed goes as a new one.
+      if (!held.has(seat.seat_id)) return { ...seat, seat_id: null };
+      // Cells nobody here touched stay as the server has them, and their score with them.
+      return draft.sheet && !changedCells(draft.seats[at]!)
+        ? { ...seat, score_text: held.get(seat.seat_id)! }
+        : seat;
+    });
     try {
       await api.put(`/plays/${id}`, { ...body, players });
     } catch (error) {
       if (error instanceof ApiError && error.code === "stale_version") {
         const current = error.extra.current as PlayReply;
-        theirs.current = new Set(current.play.players.map((seat) => seat.id));
+        theirs.current = new Map(current.play.players.map((seat) => [seat.id, seat.score_text]));
       }
       throw error;
     }
