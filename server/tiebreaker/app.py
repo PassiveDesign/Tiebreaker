@@ -16,6 +16,7 @@ from tiebreaker import bin as deleted_plays
 from tiebreaker.api import accounts, health, history, imports, overview, plays, records, sync
 from tiebreaker.api import backups as backups_api
 from tiebreaker.api import bin as bin_api
+from tiebreaker.api import statistics as statistics_api
 from tiebreaker.backups import Backups
 from tiebreaker.clock import Clock, SystemClock
 from tiebreaker.config import Settings, zone
@@ -120,6 +121,7 @@ def create_app(
     app.include_router(history.router)
     app.include_router(records.router)
     app.include_router(bin_api.router)
+    app.include_router(statistics_api.router)
     app.include_router(overview.router)
     app.include_router(backups_api.router)
 

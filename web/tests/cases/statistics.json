@@ -1,0 +1,403 @@
+{
+  "games": {
+    "High": {},
+    "Low": {"highest_wins": false},
+    "Together": {"cooperative": true},
+    "Pointless": {"no_points": true},
+    "Unfinished": {},
+    "Extra": {"is_expansion": true}
+  },
+  "players": ["One", "Two", "Three", "Four", "Five"],
+  "places": ["Q1", "Q2"],
+  "plays": [
+    {
+      "day": "2024-12-31",
+      "game": "High",
+      "place": "Q1",
+      "seats": [["One", "23+24-8", true], ["Two", "20", false]]
+    },
+    {
+      "day": "2025-01-01",
+      "game": "High",
+      "place": "Q1",
+      "seats": [["One", "10", true], ["Two", "10", true], ["Three", "7", false]]
+    },
+    {
+      "day": "2025-02-01",
+      "game": "High",
+      "place": "Q2",
+      "seats": [["One", "12", true], ["Two", "30", false], ["Three", null, false]]
+    },
+    {
+      "day": "2025-02-02",
+      "game": "High",
+      "place": null,
+      "seats": [["One", "7+7+5+6+", false], ["Two", "0", false]]
+    },
+    {
+      "day": "2025-03-01",
+      "game": "High",
+      "place": "Q1",
+      "seats": [["One", "99", true], ["Two", "1", false]],
+      "ignored": true
+    },
+    {
+      "day": "2025-03-02",
+      "game": "Low",
+      "place": "Q1",
+      "seats": [["One", "5", true], ["Two", "12", false]]
+    },
+    {
+      "day": "2025-03-03",
+      "game": "Low",
+      "place": "Q2",
+      "seats": [["One", "9", false], ["Two", "-3", true], ["Three", "abc", false]]
+    },
+    {
+      "day": "2025-04-01",
+      "game": "Together",
+      "place": "Q1",
+      "seats": [["One", "40", true], ["Two", "40", true]]
+    },
+    {
+      "day": "2025-04-02",
+      "game": "Together",
+      "place": "Q1",
+      "seats": [["One", null, false], ["Two", null, false]]
+    },
+    {
+      "day": "2025-04-03",
+      "game": "Together",
+      "place": "Q2",
+      "seats": [["One", null, true], ["Two", null, false], ["Three", null, false]]
+    },
+    {
+      "day": "2025-05-01",
+      "game": "High",
+      "place": "Q1",
+      "seats": [
+        ["One", "30", true, "Red"],
+        ["Two", "20", false, "Blue"],
+        ["Three", null, true, "Red"],
+        ["Four", null, false, "Blue"]
+      ],
+      "expansions": ["Extra"]
+    },
+    {
+      "day": "2025-05-02",
+      "game": "High",
+      "place": "Q1",
+      "seats": [["One", "9", false], ["N", "50", true], ["N", "6", false]]
+    },
+    {
+      "day": "2025-05-03",
+      "game": "Pointless",
+      "place": "Q2",
+      "seats": [["One", "3", false], ["Two", null, true]]
+    },
+    {
+      "day": "2025-06-01",
+      "game": "High",
+      "place": "Q1",
+      "seats": [["One", "100", true], ["Two", "1", false]],
+      "then": "delete"
+    },
+    {
+      "day": "2025-06-02",
+      "game": "High",
+      "place": "Q2",
+      "seats": [["One", "14", false], ["Two", "16", true]],
+      "then": "restore"
+    },
+    {
+      "day": "2026-01-01",
+      "game": "High",
+      "place": "Q1",
+      "seats": [["Two", "18", true], ["?", "11", false]]
+    },
+    {
+      "day": "2026-01-02",
+      "game": "Low",
+      "place": "Q1",
+      "seats": [["Three", "8", false], ["Three", "4", true], ["Two", "6", false]]
+    },
+    {"day": "2026-01-03", "game": "Unfinished", "place": null, "seats": [["Five", null, false]]}
+  ],
+  "overview": {
+    "plays": 16,
+    "games": [
+      ["High", 8, "2026-01-01"],
+      ["Low", 3, "2026-01-02"],
+      ["Together", 3, "2025-04-03"],
+      ["Unfinished", 1, "2026-01-03"],
+      ["Pointless", 1, "2025-05-03"]
+    ],
+    "people": [
+      ["Two", 14, 13, 7],
+      ["One", 13, 12, 7],
+      ["Three", 6, 6, 3],
+      ["Five", 1, 0, 0],
+      ["Four", 1, 1, 0]
+    ],
+    "plays_in_2025": 12
+  },
+  "game_statistics": [
+    {
+      "game": "High",
+      "filter": {},
+      "plays": 8,
+      "last": "2026-01-01",
+      "people": [["One", 7, 6, 4], ["Two", 7, 6, 3], ["Three", 3, 3, 1], ["Four", 1, 1, 0]],
+      "best": 39,
+      "average": [260, 15]
+    },
+    {
+      "game": "High",
+      "filter": {"year": "2025"},
+      "plays": 6,
+      "last": "2025-06-02",
+      "people": [["One", 6, 5, 3], ["Two", 5, 4, 2], ["Three", 3, 3, 1], ["Four", 1, 1, 0]],
+      "best": 30,
+      "average": [183, 12]
+    },
+    {
+      "game": "High",
+      "filter": {"year": "2024"},
+      "plays": 1,
+      "last": "2024-12-31",
+      "people": [["One", 1, 1, 1], ["Two", 1, 1, 0]],
+      "best": 39,
+      "average": [59, 2]
+    },
+    {
+      "game": "High",
+      "filter": {"place": "Q2"},
+      "plays": 2,
+      "last": "2025-06-02",
+      "people": [["One", 2, 2, 1], ["Two", 2, 2, 1], ["Three", 1, 1, 0]],
+      "best": 30,
+      "average": [18, 1]
+    },
+    {
+      "game": "Low",
+      "filter": {},
+      "plays": 3,
+      "last": "2026-01-02",
+      "people": [["Two", 3, 3, 1], ["One", 2, 2, 1], ["Three", 2, 2, 1]],
+      "best": -3,
+      "average": [41, 7]
+    },
+    {
+      "game": "Together",
+      "filter": {},
+      "plays": 3,
+      "last": "2025-04-03",
+      "people": [["One", 3, 3, 2], ["Two", 3, 3, 2], ["Three", 1, 1, 1]],
+      "best": 40,
+      "average": [40, 1]
+    },
+    {
+      "game": "Pointless",
+      "filter": {},
+      "plays": 1,
+      "last": "2025-05-03",
+      "people": [["Two", 1, 1, 1], ["One", 1, 1, 0]],
+      "best": null,
+      "average": null
+    },
+    {
+      "game": "Unfinished",
+      "filter": {},
+      "plays": 1,
+      "last": "2026-01-03",
+      "people": [["Five", 1, 0, 0]],
+      "best": null,
+      "average": null
+    },
+    {
+      "game": "Extra",
+      "filter": {},
+      "plays": 0,
+      "last": null,
+      "people": [],
+      "best": null,
+      "average": null
+    }
+  ],
+  "person_statistics": [
+    {
+      "person": "One",
+      "filter": {},
+      "plays": 13,
+      "counted": 12,
+      "wins": 7,
+      "games": [["High", 7], ["Together", 3], ["Low", 2], ["Pointless", 1]]
+    },
+    {
+      "person": "One",
+      "filter": {"year": "2025"},
+      "plays": 12,
+      "counted": 11,
+      "wins": 6,
+      "games": [["High", 6], ["Together", 3], ["Low", 2], ["Pointless", 1]]
+    },
+    {
+      "person": "One",
+      "filter": {"place": "Q2"},
+      "plays": 5,
+      "counted": 5,
+      "wins": 2,
+      "games": [["High", 2], ["Pointless", 1], ["Together", 1], ["Low", 1]]
+    },
+    {
+      "person": "One",
+      "filter": {"year": "2025", "place": "Q1"},
+      "plays": 6,
+      "counted": 6,
+      "wins": 4,
+      "games": [["High", 3], ["Together", 2], ["Low", 1]]
+    },
+    {
+      "person": "Two",
+      "filter": {},
+      "plays": 14,
+      "counted": 13,
+      "wins": 7,
+      "games": [["High", 7], ["Low", 3], ["Together", 3], ["Pointless", 1]]
+    },
+    {
+      "person": "Two",
+      "filter": {"place": "Q2"},
+      "plays": 5,
+      "counted": 5,
+      "wins": 4,
+      "games": [["High", 2], ["Pointless", 1], ["Together", 1], ["Low", 1]]
+    },
+    {
+      "person": "Two",
+      "filter": {"year": "2025", "place": "Q1"},
+      "plays": 5,
+      "counted": 5,
+      "wins": 2,
+      "games": [["High", 2], ["Together", 2], ["Low", 1]]
+    },
+    {
+      "person": "Three",
+      "filter": {},
+      "plays": 6,
+      "counted": 6,
+      "wins": 3,
+      "games": [["High", 3], ["Low", 2], ["Together", 1]]
+    },
+    {
+      "person": "Four",
+      "filter": {},
+      "plays": 1,
+      "counted": 1,
+      "wins": 0,
+      "games": [["High", 1]]
+    },
+    {
+      "person": "Five",
+      "filter": {},
+      "plays": 1,
+      "counted": 0,
+      "wins": 0,
+      "games": [["Unfinished", 1]]
+    },
+    {
+      "person": "Five",
+      "filter": {"year": "2025"},
+      "plays": 0,
+      "counted": 0,
+      "wins": 0,
+      "games": []
+    }
+  ],
+  "head_to_head": [
+    {
+      "a": "One",
+      "b": "Two",
+      "filter": {},
+      "counted": 8,
+      "a_wins": 5,
+      "b_wins": 4,
+      "shared": 1,
+      "neither": 0,
+      "without_winner": 1,
+      "co_operative_left_out": 3
+    },
+    {
+      "a": "One",
+      "b": "Two",
+      "filter": {"game": "High"},
+      "counted": 5,
+      "a_wins": 4,
+      "b_wins": 2,
+      "shared": 1,
+      "neither": 0,
+      "without_winner": 1,
+      "co_operative_left_out": 0
+    },
+    {
+      "a": "One",
+      "b": "Two",
+      "filter": {"game": "Together"},
+      "counted": 0,
+      "a_wins": 0,
+      "b_wins": 0,
+      "shared": 0,
+      "neither": 0,
+      "without_winner": 0,
+      "co_operative_left_out": 3
+    },
+    {
+      "a": "One",
+      "b": "Two",
+      "filter": {"year": "2025", "place": "Q1"},
+      "counted": 3,
+      "a_wins": 3,
+      "b_wins": 1,
+      "shared": 1,
+      "neither": 0,
+      "without_winner": 0,
+      "co_operative_left_out": 2
+    },
+    {
+      "a": "One",
+      "b": "Three",
+      "filter": {},
+      "counted": 4,
+      "a_wins": 3,
+      "b_wins": 1,
+      "shared": 1,
+      "neither": 1,
+      "without_winner": 0,
+      "co_operative_left_out": 1
+    },
+    {
+      "a": "Two",
+      "b": "Three",
+      "filter": {},
+      "counted": 5,
+      "a_wins": 2,
+      "b_wins": 2,
+      "shared": 0,
+      "neither": 1,
+      "without_winner": 0,
+      "co_operative_left_out": 1
+    },
+    {
+      "a": "Four",
+      "b": "Five",
+      "filter": {},
+      "counted": 0,
+      "a_wins": 0,
+      "b_wins": 0,
+      "shared": 0,
+      "neither": 0,
+      "without_winner": 0,
+      "co_operative_left_out": 0
+    }
+  ]
+}
