@@ -7,7 +7,7 @@ import { api, ApiError } from "../src/api/client";
 import { emptyDraft, newSeat } from "../src/lib/playform";
 import { forgetMemory, games, keep } from "../src/play/drafts";
 import { Score } from "../src/screens/Score";
-import { drawing } from "./drawn";
+import { drawing, typeInto } from "./drawn";
 import { records } from "./sample";
 
 vi.mock("../src/session", () => ({ useSession: () => ({ user: { id: "u1" }, users: [] }) }));
@@ -71,6 +71,31 @@ describe("score", () => {
     expect(page.box.querySelector('[role="timer"]')?.textContent).toBe("2:05");
     await press("Finish");
     expect(games("u1")[0]!.draft.duration).toBe("2");
+  });
+
+  const minutesTaken = () =>
+    [...page.box.querySelectorAll("label")]
+      .find((label) => label.textContent === "Minutes taken")!
+      .control as HTMLInputElement;
+  const play = async (minutes: number) => {
+    await act(async () => vi.advanceTimersByTime(minutes * 60_000));
+  };
+
+  it("follows the timer at each Finish, until the minutes are typed", async () => {
+    await press("Start the timer");
+    await play(30);
+    await press("Finish");
+    expect(minutesTaken().value).toBe("30");
+    await press("Back to the scores");
+    await play(25);
+    await press("Finish");
+    expect(minutesTaken().value).toBe("55");
+    await typeInto(minutesTaken(), "40");
+    await press("Back to the scores");
+    await play(5);
+    await press("Finish");
+    expect(minutesTaken().value).toBe("40");
+    expect(games("u1")[0]!.draft.duration).toBe("40");
   });
 
   it("keeps the game when saving fails, and sends no winner nobody chose", async () => {

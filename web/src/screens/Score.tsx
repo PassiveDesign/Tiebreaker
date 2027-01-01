@@ -138,7 +138,7 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
     setFinishing(true);
     setCurrent(null);
     const run = minutes(game.timer, Date.now());
-    if (!draft.duration && run > 0) edit({ ...draft, duration: String(run) });
+    if (!game.typed_minutes) edit({ ...draft, duration: run > 0 ? String(run) : "" });
   }
 
   async function save(event?: FormEvent) {
@@ -287,7 +287,10 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
                 edit({ ...draft, winner_note }),
               )
             : null}
-          {line("Minutes taken", draft.duration, (duration) => edit({ ...draft, duration }))}
+          {line("Minutes taken", draft.duration, (duration) =>
+            // Emptied, it follows the timer again.
+            change({ ...game, typed_minutes: duration !== "", draft: { ...draft, duration } }),
+          )}
           {line("Notes", draft.comments, (comments) => edit({ ...draft, comments }))}
           <ErrorNote message={problem} />
           <div className="actions">

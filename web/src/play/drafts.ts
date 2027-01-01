@@ -14,6 +14,8 @@ export interface Game {
   draft: PlayDraft;
   timer: Timer;
   hidden: boolean;
+  /** The minutes were typed by the person, so the timer no longer sets them. */
+  typed_minutes?: boolean;
   started_at: number;
 }
 
