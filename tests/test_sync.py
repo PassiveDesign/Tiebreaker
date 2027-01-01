@@ -111,6 +111,7 @@ def test_every_change_exactly_once(client: TestClient, app: FastAPI, busy: Activ
             "place",
             "sheet",
             "play",
+            "duplicate",  # the five alike plays of one day
         }
 
 

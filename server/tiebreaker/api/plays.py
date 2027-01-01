@@ -410,6 +410,24 @@ def correct_play(
         return shown(connection, play_id)
 
 
+def bin_play(
+    connection: sqlite3.Connection, user_id: str, now: datetime, play: dict[str, Any]
+) -> None:
+    """Put a live play into the bin."""
+    store.mark_play(connection, play["id"], format_time(now), format_time(now))
+    record(
+        connection,
+        actor_id=user_id,
+        at=now,
+        entity_type="play",
+        entity_id=play["id"],
+        version=play["version"] + 1,
+        action="delete",
+        before=play,
+        after=store.play(connection, play["id"]),
+    )
+
+
 @router.delete("/plays/{play_id}", status_code=204)
 def delete_play(
     play_id: str,
@@ -423,18 +441,7 @@ def delete_play(
         play = _stored(connection, play_id)
         if play["version"] != version or play["deleted_at"] is not None:
             raise _stale(connection, play_id, None)
-        store.mark_play(connection, play_id, format_time(now), format_time(now))
-        record(
-            connection,
-            actor_id=user.id,
-            at=now,
-            entity_type="play",
-            entity_id=play_id,
-            version=version + 1,
-            action="delete",
-            before=play,
-            after=store.play(connection, play_id),
-        )
+        bin_play(connection, user.id, now, play)
     return Response(status_code=204)
 
 

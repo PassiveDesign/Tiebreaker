@@ -71,6 +71,7 @@ def test_every_change_from_elsewhere_is_blocked(app: FastAPI, raw_client: TestCl
         ("post", "/api/v1/backups"),
         ("post", "/api/v1/sheets"),
         ("patch", "/api/v1/sheets/{sheet_id}"),
+        ("post", "/api/v1/duplicates/{flag_id}"),
     ):
         assert new in operations
     before = row_counts(app)

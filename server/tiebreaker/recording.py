@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
-from tiebreaker import layout, scores, store
+from tiebreaker import layout, scores, store, twice
 from tiebreaker.clock import format_time
 from tiebreaker.errors import api_error
 from tiebreaker.ids import canonical_id
@@ -287,6 +287,7 @@ def create_play(
         before=None,
         after=stored,
     )
+    twice.flag(connection, user_id, now, stored)
     return True, stored, suggested
 
 
