@@ -1,4 +1,5 @@
 // The one way to the server: the CSRF header, and every failure as an ApiError.
+import { guard, lost } from "../local/reach";
 
 export interface FieldError {
   field: string;
@@ -31,11 +32,12 @@ export function onSignedOut(handler: () => void): void {
   signedOut = handler;
 }
 
-const writers: (() => void)[] = [];
+const writers = new Set<() => void>();
 
-/** Told after every write that the server took. */
-export function onWrite(handler: () => void): void {
-  writers.push(handler);
+/** Told after every write that the server took. Returns how to stop. */
+export function onWrite(handler: () => void): () => void {
+  writers.add(handler);
+  return () => writers.delete(handler);
 }
 
 type Json = Record<string, unknown>;
@@ -70,36 +72,49 @@ export function errorFrom(status: number, body: unknown, retryAfter: string | nu
 const noAnswer = () =>
   new ApiError(0, "offline", "Could not reach Tiebreaker. Check your connection.");
 
-async function send<T>(
+/** The server is there, and this one request still had no answer. */
+const tooSlow = () => new ApiError(0, "no_answer", "Tiebreaker did not answer in time. Try again");
+
+export interface Options {
+  json?: unknown;
+  signal?: AbortSignal;
+  /** Milliseconds to wait for the answer. */
+  wait?: number;
+  /** Do not tell of the write. */
+  quiet?: boolean;
+  /** False: no answer says nothing about the connection. */
+  judge?: false;
+}
+
+/** A proxy's own page is not this server answering. */
+const ours = (body: unknown) =>
+  isObject(body) && isObject(body.detail) && typeof body.detail.code === "string";
+
+async function exchange<T>(
   method: string,
   path: string,
-  json?: unknown,
-  signal?: AbortSignal,
+  options: Options,
+  signal: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   // Signing in has no session yet: any value will do there.
   if (method !== "GET") headers[HEADER] = csrf || "1";
-  if (json !== undefined) headers["Content-Type"] = "application/json";
-  let response: Response;
-  try {
-    response = await fetch(`/api/v1${path}`, {
-      method,
-      headers,
-      body: json === undefined ? undefined : JSON.stringify(json),
-      credentials: "same-origin",
-      signal,
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw noAnswer();
-  }
+  if (options.json !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(`/api/v1${path}`, {
+    method,
+    headers,
+    body: options.json === undefined ? undefined : JSON.stringify(options.json),
+    credentials: "same-origin",
+    signal,
+  });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
+    if ([502, 503, 504].includes(response.status) && !ours(body)) throw noAnswer();
     const error = errorFrom(response.status, body, response.headers.get("Retry-After"));
     if (response.status === 401 && error.code === "not_signed_in") signedOut();
     throw error;
   }
-  if (method !== "GET") for (const told of writers) told();
+  if (method !== "GET" && !options.quiet) for (const told of writers) told();
   if (response.status === 204) return undefined as T;
   try {
     return (await response.json()) as T;
@@ -109,11 +124,35 @@ async function send<T>(
   }
 }
 
+async function send<T>(method: string, path: string, options: Options = {}): Promise<T> {
+  const limit = new AbortController();
+  const stop = () => limit.abort();
+  if (options.signal?.aborted) stop();
+  else options.signal?.addEventListener("abort", stop);
+  const timer = options.wait === undefined ? undefined : setTimeout(stop, options.wait);
+  const unwatch = options.judge === false ? () => {} : guard(stop);
+  try {
+    return await exchange<T>(method, path, options, limit.signal);
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    if (error instanceof ApiError && error.status !== 0) throw error;
+    if (options.judge === false) throw noAnswer();
+    throw (await lost()) ? noAnswer() : tooSlow();
+  } finally {
+    unwatch();
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", stop);
+  }
+}
+
 export const api = {
-  get: <T>(path: string, signal?: AbortSignal) => send<T>("GET", path, undefined, signal),
-  post: <T>(path: string, json: unknown = {}) => send<T>("POST", path, json),
-  put: <T>(path: string, json: unknown) => send<T>("PUT", path, json),
-  patch: <T>(path: string, json: unknown) => send<T>("PATCH", path, json),
+  /** Always the server. */
+  fetch: <T>(path: string, options: Options = {}) => send<T>("GET", path, options),
+  get: <T>(path: string, signal?: AbortSignal) => send<T>("GET", path, { signal }),
+  post: <T>(path: string, json: unknown = {}, options: Options = {}) =>
+    send<T>("POST", path, { ...options, json }),
+  put: <T>(path: string, json: unknown) => send<T>("PUT", path, { json }),
+  patch: <T>(path: string, json: unknown) => send<T>("PATCH", path, { json }),
   remove: (path: string) => send<void>("DELETE", path),
 };
 

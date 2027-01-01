@@ -9,6 +9,7 @@ const game = {
   no_points: false,
   is_expansion: false,
   as_expansion: 0,
+    bgg_id: null,
 };
 
 export const records: Records = {
@@ -41,6 +42,10 @@ export const reply: PlayReply = {
     game_id: "g1",
     place_id: "c1",
     sheet_version_id: null,
+  sheet_repeats: null,
+  started_at: null,
+  finished_at: null,
+  cells: [],
     played_on: "2025-05-01",
     entered_at: null,
     duration_minutes: 40,
@@ -57,4 +62,5 @@ export const reply: PlayReply = {
     expansions: [],
   },
   names: { games: { g1: "Example Game" }, players: { p1: "One", p2: "Two" }, places: { c1: "Home" } },
+  sheet: null,
 };
