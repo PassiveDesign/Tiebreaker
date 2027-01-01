@@ -88,9 +88,16 @@ TABLES: dict[str, tuple[tuple[str, ...], str]] = {
             "scoring_setting",
             "winner_note",
             "bgg_play_id",
+            "sheet_repeats",
+            "started_at",
+            "finished_at",
             *_RECORD,
         ),
         "played_on, id",
+    ),
+    "duplicates": (
+        ("id", "first_id", "second_id", "state", "version", "created_at", "updated_at"),
+        "created_at, id",
     ),
     "play_players": (
         (
@@ -160,6 +167,7 @@ _JSON = frozenset(
         ("imports", "counts"),
         ("history", "fields"),
         ("play_originals", "original"),
+        ("plays", "sheet_repeats"),
     }
 )
 
@@ -305,7 +313,7 @@ def _document(export: Export) -> Generator[str]:
         for at, row in enumerate(rows):
             record: dict[str, Any] = dict(zip(columns, row, strict=True))
             for name in columns:
-                if (table, name) in _JSON:
+                if (table, name) in _JSON and record[name] is not None:
                     record[name] = json.loads(record[name])
             yield ("," if at else "") + "\n" + json.dumps(record, ensure_ascii=False)
         yield "\n]"

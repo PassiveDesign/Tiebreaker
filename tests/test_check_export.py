@@ -121,3 +121,24 @@ runpy.run_path({str(SCRIPT)!r}, run_name="__main__")
 """
     status, out, err = run(tmp_path, exports.text_of(data()), code=broken)
     assert (status, out, err) == (1, "", "failed: RuntimeError in import\n")
+
+
+SHEETS = """\
+layouts: 1
+lines: 10
+lines with a colour: 3
+colour shape #00000: 1
+colour shape #0a0a0a: 1
+colour shape #aaaaaa: 1
+colour shape aa0000: 1
+colours that cannot be read: 1
+layouts not scored by the best total: 0
+"""
+
+
+def test_what_the_sheets_hold(tmp_path: Path) -> None:
+    status, out, err = run(tmp_path, exports.text_of(exports.full_sheet()), "--sheets")
+    assert (status, err) == (0, "")
+    assert out.endswith("added the second time: 0\n" + SHEETS)
+    for private in ("Line", "Group", "Sheet Game", "1b7f4d", "ffffff", "aa3311", "12345"):
+        assert private not in out

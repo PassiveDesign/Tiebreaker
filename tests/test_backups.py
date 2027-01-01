@@ -411,12 +411,26 @@ def old_data(config: Path) -> Path:
     return database
 
 
-def old_rows(database: Path) -> dict[str, list[tuple[Any, ...]]]:
-    """Every row, in the columns the first version had."""
-    columns = {"users": "*", "plays": "*", "games": "id, name, version, created_at, deleted_at"}
+def columns_of(database: Path) -> dict[str, list[str]]:
+    """Every table and its columns, as they are now."""
+    with sqlite3.connect(database) as connection:
+        tables = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+        return {
+            table: [row[1] for row in connection.execute(f"PRAGMA table_info({table})")]
+            for (table,) in tables
+        }
+
+
+def old_rows(database: Path, columns: dict[str, list[str]]) -> dict[str, list[tuple[Any, ...]]]:
+    """Every row, in the columns an older version had."""
     with sqlite3.connect(database) as connection:
         return {
-            table: connection.execute(f"SELECT {names} FROM {table}").fetchall()  # noqa: S608
+            table: sorted(
+                connection.execute(f"SELECT {', '.join(names)} FROM {table}").fetchall(),  # noqa: S608
+                key=repr,
+            )
             for table, names in columns.items()
         }
 
@@ -432,15 +446,33 @@ def start(config: Path) -> FastAPI:
 
 def test_an_upgrade_is_backed_up_first(tmp_path: Path) -> None:
     database = old_data(tmp_path)
-    before = old_rows(database)
+    columns = columns_of(database)
+    before = old_rows(database, columns)
     app = start(tmp_path)
     assert schema_of(database) == len(list(MIGRATIONS.glob("*.sql")))
     (made,) = app.state.backups.good()
     assert (made.kind, made.schema) == ("upgrade", 1)
     assert (made.counts["plays"], made.counts["users"]) == (1, 1)
     assert schema_of(tmp_path / "backups" / made.name / "tiebreaker.db") == 1
-    assert old_rows(database) == before
+    assert old_rows(database, columns) == before
     verify(tmp_path / "backups" / made.name, made)
+
+
+def test_a_database_of_the_second_version_keeps_every_row(tmp_path: Path) -> None:
+    database = old_data(tmp_path)
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    for name in ("0001_initial.sql", "0002_history_and_joining.sql"):
+        shutil.copy(MIGRATIONS / name, scripts)
+    assert migrate(database, scripts) == 2
+    shutil.rmtree(scripts)
+    columns = columns_of(database)
+    before = old_rows(database, columns)
+    app = start(tmp_path)
+    assert schema_of(database) == 3
+    (made,) = app.state.backups.good()
+    assert (made.kind, made.schema) == ("upgrade", 2)
+    assert old_rows(database, columns) == before
 
 
 def test_a_failed_backup_stops_the_upgrade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

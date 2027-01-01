@@ -377,3 +377,94 @@ def large() -> Json:
 
 def text_of(data: Json) -> str:
     return json.dumps(data, ensure_ascii=False)
+
+
+BGG_EXPANSION = 702
+SHEET_LANGUAGE = "de"
+
+
+def _line(label: str, template: int, scores: dict[str, str] | None = None, **over: Any) -> Json:
+    return row(label, template, scores, **({f"label-{SHEET_LANGUAGE}": f"{label} (de)"} | over))
+
+
+def _full_filled(with_expansion: bool) -> str:
+    """One invented sheet with every feature of a layout. The group is section 0, the round
+    section 1, used three times with the third left empty. "Line Three" is there twice, the
+    second left empty.
+    """
+    one, two, three = (uid("player", number) for number in (1, 2, 3))
+    nobody = uid("other", 5)
+
+    def filled(**values: str) -> dict[str, str]:
+        keys = {"one": one, "two": two, "three": three if with_expansion else nobody}
+        return {keys[name]: value for name, value in values.items()}
+
+    lines = [
+        _line(
+            "Line One",
+            41,
+            filled(one="10+5", two="20", three="0"),
+            color="#1b7f4d",
+            textColor="#ffffff",
+        ),
+        _line("Line Two", 42, filled(one="4", two="-2"), negative=True, color="aa3311"),
+        _line("Line Three", 43, filled(one="1"), repeatable=True, color="#12345"),
+        _line("Line Three", 43, repeatable=True, repetition=1, color="#12345"),
+        _line("Line Extra", 44, filled(two="1"), isExtra=True),
+        _line(
+            "Line Expansion",
+            45,
+            filled(one="2") if with_expansion else {},
+            showWithExpansions=[BGG_EXPANSION],
+        ),
+        _line("Line Crowd", 46, filled(one="1") if with_expansion else {}, minPlayerCount=3),
+        _line("Line Pair", 47, {} if with_expansion else filled(one="1"), maxPlayerCount=2),
+        _line("Line Tick", 48, filled(one="3", two="3"), type="checkbox", value="3"),
+        _line("Line Choice", 49, filled(two="5"), type="radio", value="5"),
+    ]
+
+    def round_(number: int, scores: dict[str, str]) -> Json:
+        line = _line("{row}.", 52, scores, repetition=number)
+        return section(51, [line], repetition=number, isExtra=True, hasSubTotal=True)
+
+    rounds = [
+        round_(0, filled(one="6", two="1")),
+        round_(1, filled(one="7", two="2")),
+        round_(2, {}),
+    ]
+    group = section(40, lines, label="Group", hasSubTotal=True)
+    return sheet([group], rounds, lang=SHEET_LANGUAGE)
+
+
+def full_sheet() -> Json:
+    """Two filled plays of one game with a sheet that has every layout feature.
+
+    Play 301 has the expansion and three people: 15 - 4 + 1 + 2 + 1 + 3 + 6 + 7 = 31 for the
+    first, 20 - 2 + 1 + 3 + 5 + 1 + 2 = 30 for the second, 0 for the third. Play 302 has no
+    expansion and two people: 29 and 30.
+    """
+    games = [
+        game(1, "Sheet Game"),
+        game(2, "Sheet Expansion", isBaseGame=0, isExpansion=1, bggId=BGG_EXPANSION),
+    ]
+    players = [
+        player(n, name) for n, name in enumerate(("Player One", "Player Two", "Player Three"), 1)
+    ]
+    plays = [
+        play(
+            301,
+            1,
+            "2020-04-01",
+            [score(1, "31", True), score(2, "30"), score(3, "0")],
+            expansionPlays=[{"gameRefId": 2, "bggId": 0}],
+            scoresheet=_full_filled(True),
+        ),
+        play(
+            302,
+            1,
+            "2020-04-02",
+            [score(1, "29"), score(2, "30", True)],
+            scoresheet=_full_filled(False),
+        ),
+    ]
+    return export(games=games, players=players, places=[place(1, "Place One")], plays=plays)

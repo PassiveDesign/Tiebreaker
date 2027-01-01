@@ -170,3 +170,34 @@ def test_unknown_keys_do_no_harm() -> None:
 def test_an_unreadable_sheet(text: str) -> None:
     with pytest.raises(BadSheet):
         read_sheet(text)
+
+
+def test_every_feature_of_a_layout() -> None:
+    data = exports.full_sheet()
+    found = sheet_of(data["plays"][0]["scoresheet"])
+    group, rounds = found.layout["sections"]
+    assert (group["kind"], rounds["kind"]) == ("group", "round")
+    assert (group["has_subtotal"], rounds["is_extra"]) == (True, True)
+    lines = {line["label"]: line for line in group["rows"]}
+    assert found.layout["lang"] == "de"
+    assert lines["Line One (de)"]["labels"] == {"de": "Line One (de)"}
+    assert rounds["rows"][0]["label"] == "{row}. (de)"
+    assert lines["Line Two (de)"]["negative"] is True
+    assert [line["label"] for line in group["rows"]][2] == "Line Three (de)"
+    assert lines["Line Three (de)"]["repeatable"] is True
+    assert lines["Line Extra (de)"]["is_extra"] is True
+    one = lines["Line One (de)"]
+    assert (one["color"], one["text_color"]) == ("#1b7f4d", "#ffffff")
+    assert (lines["Line Two (de)"]["color"], lines["Line Three (de)"]["color"]) == (
+        "aa3311",
+        "#12345",
+    )
+    assert lines["Line Expansion (de)"]["show_with_expansions"] == [exports.BGG_EXPANSION]
+    assert lines["Line Crowd (de)"]["min_players"] == 3
+    assert lines["Line Pair (de)"]["max_players"] == 2
+    assert (lines["Line Tick (de)"]["type"], lines["Line Tick (de)"]["value"]) == ("checkbox", "3")
+    assert (lines["Line Choice (de)"]["type"], lines["Line Choice (de)"]["value"]) == ("radio", "5")
+    assert lines["Line One (de)"]["type"] == "number"
+    assert found.repeats == {"1": 3, "0.0.2": 2}
+    assert {"10+5", "0"} <= {cell.score.text for cell in found.cells}
+    assert (player_total(found, ONE), player_total(found, TWO)) == (31, 30)

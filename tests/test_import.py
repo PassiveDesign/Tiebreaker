@@ -578,3 +578,19 @@ def test_links_in_the_old_form_offer_only_real_changes(imported: Database) -> No
     assert preview(imported, exports.everything()).changed == ()
     [change] = preview(imported, exports.later()).changed
     assert change.uuid == uid("play", 1)
+
+
+def test_a_full_sheet_arrives_with_its_repeats(database: Database) -> None:
+    bring_in(database, exports.full_sheet())
+    stored = query(database, "SELECT sheet_repeats FROM plays ORDER BY played_on")
+    assert [json.loads(row[0]) for row in stored] == [{"0.0.2": 2, "1": 3}] * 2
+    again = bring_in(database, exports.full_sheet())
+    assert (again.import_id, sum(again.added.values()), sum(again.changed.values())) == (None, 0, 0)
+    assert preview(database, exports.full_sheet()).changed == ()
+
+
+def test_a_play_from_before_repeats_were_kept_offers_nothing(database: Database) -> None:
+    bring_in(database, exports.everything())
+    with database.write() as connection:
+        connection.execute("UPDATE plays SET sheet_repeats = NULL")
+    assert not preview(database, exports.everything()).changed

@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
 
-from tiebreaker.bgstats.counts import count, household  # noqa: E402
+from tiebreaker.bgstats.counts import count, household, sheet_figures  # noqa: E402
 from tiebreaker.bgstats.plan import plan  # noqa: E402
 from tiebreaker.bgstats.read import read  # noqa: E402
 from tiebreaker.bgstats.write import write  # noqa: E402
@@ -36,7 +36,7 @@ def _chosen(text: str, references: str) -> set[str]:
     return set(found.values())
 
 
-def _report(text: str, references: str | None, folder: Path) -> list[tuple[str, str]]:
+def _report(text: str, references: str | None, folder: Path, sheets: bool) -> list[tuple[str, str]]:
     step = "read"
     try:
         export = read(text)
@@ -74,16 +74,18 @@ def _report(text: str, references: str | None, folder: Path) -> list[tuple[str, 
         step = "count"
         with database.read() as connection:
             figures = count(connection, export, people)
+            more = sheet_figures(connection) if sheets else []
     except Exception as error:
         # Never the message or a traceback: either could hold something from the file.
         raise SystemExit(f"failed: {type(error).__name__} in {step}") from None
-    return [*figures, ("added the second time", str(again))]
+    return [*figures, ("added the second time", str(again)), *more]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Counts of a BG Stats export, and nothing else.")
     parser.add_argument("file", type=Path)
     parser.add_argument("--people", help="the two of the household, as numbers of that file")
+    parser.add_argument("--sheets", action="store_true", help="also count what the sheets hold")
     args = parser.parse_args()
     try:
         text = args.file.read_text("utf-8-sig")
@@ -92,7 +94,7 @@ def main() -> int:
         print(f"failed: {type(error).__name__} in read", file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory() as folder:
-        for label, value in _report(text, args.people, Path(folder)):
+        for label, value in _report(text, args.people, Path(folder), args.sheets):
             print(f"{label}: {value}")
     return 0
 

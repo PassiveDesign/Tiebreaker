@@ -221,7 +221,13 @@ class _Writer:
         }
 
     def play(self, item: Item, play: Play, sheet_version_id: str | None) -> None:
-        values = play_values(self.plan.items, play) | {"sheet_version_id": sheet_version_id}
+        sheet = self.plan.sheets.get(play.uuid)
+        values = play_values(self.plan.items, play) | {
+            "sheet_version_id": sheet_version_id,
+            "sheet_repeats": json.dumps(sheet.repeats, sort_keys=True)
+            if sheet is not None and sheet.repeats
+            else None,
+        }
         before = None
         if item.state == "new":
             store.add_play(self.connection, item.entity_id, values, self.stamp)
@@ -235,7 +241,6 @@ class _Writer:
             store.add_seat(self.connection, seat_ids[-1], item.entity_id, seat)
         for game_id, bgg_play_id in expansion_values(self.plan.items, play):
             store.add_expansion(self.connection, item.entity_id, game_id, bgg_play_id)
-        sheet = self.plan.sheets.get(play.uuid)
         if sheet is not None:
             for cell, owner in zip(sheet.cells, sheets.owners(sheet, play.entries), strict=True):
                 store.add_cell(

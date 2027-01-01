@@ -6,6 +6,7 @@ the file's owned flags. A game counts as owned for it when a copy is owned now
 """
 
 import json
+import re
 import sqlite3
 from collections import Counter
 from collections.abc import Collection
@@ -162,5 +163,36 @@ def count(
         ("fits BowerShelf", fits["fits BowerShelf"]),
         ("not owned", fits["not owned"]),
         ("neither person", fits["neither person"]),
+    ]
+    return [(label, str(value)) for label, value in figures]
+
+
+# As the web app reads a colour: three or six hexadecimal digits, with or without ``#``.
+_COLOUR = re.compile(r"#?(?:[0-9a-fA-F]{3}){1,2}")
+
+
+def _shape(colour: str) -> str:
+    """The form of a colour with nothing of its value: digits become 0 and letters a."""
+    return "".join("0" if c.isdigit() else "a" if c.isalpha() else c for c in colour[:20])
+
+
+def sheet_figures(connection: sqlite3.Connection) -> list[tuple[str, str]]:
+    """What the score sheets hold, as counts and shapes only."""
+    layouts = [
+        json.loads(row[0]) for row in connection.execute("SELECT layout FROM sheet_versions")
+    ]
+    lines = [line for layout in layouts for part in layout["sections"] for line in part["rows"]]
+    colours = [value for line in lines for value in (line["color"], line["text_color"]) if value]
+    shapes = Counter(_shape(colour) for colour in colours)
+    figures: list[tuple[str, object]] = [
+        ("layouts", len(layouts)),
+        ("lines", len(lines)),
+        ("lines with a colour", sum(bool(line["color"]) for line in lines)),
+        *((f"colour shape {shape}", number) for shape, number in sorted(shapes.items())),
+        ("colours that cannot be read", sum(not _COLOUR.fullmatch(c.strip()) for c in colours)),
+        (
+            "layouts not scored by the best total",
+            sum(layout["score_type"] != "bestTotalWins" for layout in layouts),
+        ),
     ]
     return [(label, str(value)) for label, value in figures]

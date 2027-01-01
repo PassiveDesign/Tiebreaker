@@ -11,7 +11,7 @@ from typing import Any, Literal, get_args
 
 from tiebreaker.clock import format_time
 
-EntityType = Literal["user", "game", "player", "place", "sheet", "play"]
+EntityType = Literal["user", "game", "player", "place", "sheet", "play", "duplicate"]
 Action = Literal["create", "update", "delete", "restore"]
 
 ENTITY_TYPES: frozenset[str] = frozenset(get_args(EntityType))

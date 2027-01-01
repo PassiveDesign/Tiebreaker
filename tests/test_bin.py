@@ -123,6 +123,21 @@ def test_an_import_does_not_bring_it_back(
     assert "2020-01-01" not in [item["played_on"] for item in house.listed()]
 
 
+def test_a_flagged_play_can_be_purged(app: FastAPI, house: House, clock: FakeClock) -> None:
+    play = a_play(house, "2020-01-15")
+    other = a_play(house, "2020-01-14")
+    first, second = sorted((play["id"], other["id"]))
+    with app.state.database.write() as connection:
+        connection.execute(
+            "INSERT INTO duplicates (id, first_id, second_id, created_at, updated_at)"
+            " VALUES ('flag', ?, ?, 'now', 'now')",
+            (first, second),
+        )
+    delete(house, play)
+    clock.advance(days=31)
+    assert deleted_plays.purge(app.state.database, clock.now()) == 1
+
+
 def test_a_purged_id_is_not_a_new_play(app: FastAPI, house: House, clock: FakeClock) -> None:
     body = {
         "id": "11111111-1111-4111-8111-111111111111",

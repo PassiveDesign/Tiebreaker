@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
@@ -33,6 +33,9 @@ class Cell:
 class Sheet:
     layout: dict[str, Any]
     cells: tuple[Cell, ...]
+    # Copies above one: "<section>" of a section, "<section>.<section repeat>.<row>" of a line.
+    # Not part of the layout, so its hash does not change.
+    repeats: dict[str, int] = field(default_factory=dict)
 
     @property
     def layout_text(self) -> str:
@@ -144,6 +147,7 @@ def read_sheet(text: str | None) -> Sheet | None:
     lang = _text(data.get("langCode"))
     sections = _Folded()
     cells: list[Cell] = []
+    repeats: dict[str, int] = {}
     for name, kind in _KINDS:
         for raw in _dicts(data.get(name)):
             rows = _Folded()
@@ -162,6 +166,12 @@ def read_sheet(text: str | None) -> Sheet | None:
                 "rows": rows.items,
             }
             at, again = sections.add(raw.get("templateId"), section)
+            if again:
+                repeats[str(at)] = max(repeats.get(str(at), 1), again + 1)
+            for index, repeat, _, _ in filled:
+                if repeat:
+                    line = f"{at}.{again}.{index}"
+                    repeats[line] = max(repeats.get(line, 1), repeat + 1)
             cells.extend(
                 Cell(key, f"{at}.{again}.{index}.{repeat}", score, negative)
                 for index, repeat, values, negative in filled
@@ -173,7 +183,7 @@ def read_sheet(text: str | None) -> Sheet | None:
         "score_type": _text(data.get("scoreType")),
         "sections": sections.items,
     }
-    return Sheet(layout, tuple(cells))
+    return Sheet(layout, tuple(cells), repeats)
 
 
 def player_total(sheet: Sheet, key: str) -> float | None:

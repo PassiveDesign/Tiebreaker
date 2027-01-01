@@ -241,6 +241,8 @@ def find_sheet(
 
 def play(connection: sqlite3.Connection, play_id: str) -> Form:
     form = _form(connection.execute("SELECT * FROM plays WHERE id = ?", (play_id,)).fetchone())
+    repeats = form["sheet_repeats"]
+    form["sheet_repeats"] = None if repeats is None else json.loads(repeats)
     seats = connection.execute(
         "SELECT id, position, player_id, name_on_play AS name, score_text, score_total, winner,"
         " rank, new_to_game, start_player, seat_order, start_position, role, team, team_role"
