@@ -19,5 +19,9 @@ holds for what is left.
 | D11 | Head-to-head counts the plays both people sat in. Co-operative plays are left out and counted apart. A shared win counts for both, and their number is said. "Neither won" and "no recorded winner" are said too |
 | D12 | Times played counts a play for its game, not for the expansions used. Most played is ordered by plays, then the latest day, then the name; ten are shown, with a button for all |
 
+A play recorded on a phone and not yet uploaded counts on that phone, and on the others once it
+arrives. Two plays that may be one game both count until somebody chooses
+([OFFLINE.md](OFFLINE.md)).
+
 A co-operative play whose result was never noted looks the same as a loss, and counts as one (D4). The
 import preview lists such plays. Correct them, or mark them ignored.

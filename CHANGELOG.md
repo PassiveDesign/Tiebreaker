@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+Offline use and score sheets.
+
+- The app opens and works without a connection, also when the session has ended: history,
+  statistics, scoring and recording, with new games, guests, places and expansions. What is recorded
+  is uploaded once when the server is in reach.
+- Score sheets: build, change and copy them; imported ones are shown and can be used. A play keeps
+  the version it was scored with.
+- Two plays that may be one game are both kept until a person chooses.
+- Games in progress move from the browser's small storage into its database.
+
+Offline use needs HTTPS. The first start upgrades the database, after making a backup. 0.2.0 cannot
+open it afterwards.
+
 ## 0.2.0
 
 The web app.

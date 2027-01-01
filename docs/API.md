@@ -68,8 +68,8 @@ such as a nameless player or one already paired with somebody else.
 |---|---|---|
 | `GET /api/v1/history?offset=&limit=&q=&game_id=&player_id=&place_id=&year=&expansion_id=` | | A page of plays with names in place of ids, and the total. Newest first. `q` searches names and notes |
 | `GET /api/v1/plays?limit=50&before=` | | `{plays, next}`, newest day first and, within a day, latest entry first. `limit` is 1 to 200; pass `next` as `before`. A bad one is 422 `bad_cursor` |
-| `POST /api/v1/plays` | `id?`, `game_id`, `place_id?`, `played_on`, `duration_minutes?`, `comments?`, `expansions?`, `winner_note?`, `players` | 201 `{play, suggested}` |
-| `GET /api/v1/plays/{id}` | | `{play, names}`, also for one in the bin |
+| `POST /api/v1/plays` | `id?`, `game_id`, `place_id?`, `played_on`, `duration_minutes?`, `comments?`, `expansions?`, `winner_note?`, `players`, `sheet_version_id?`, `sheet_repeats?`, `started_at?`, `entered_at?` | 201 `{play, suggested}` |
+| `GET /api/v1/plays/{id}` | | `{play, names, sheet}`, also for one in the bin. `sheet` is `null`, or `{sheet_id, name, version_id, number, is_latest, layout, expansion_bgg_ids}` |
 | `PUT /api/v1/plays/{id}` | `version` and the whole play, each of `players` with `seat_id` (`null` for a new one) | `{play}`. Nothing different: 200 and no new version |
 | `DELETE /api/v1/plays/{id}?version=` | | 204, into the bin |
 | `GET /api/v1/bin` | | `{items: [{id, game, played_on, deleted_at, expires_at}]}` |
@@ -93,6 +93,51 @@ written.
 
 A deleted play stays in the bin for 30 days. After that it is removed, and importing the same file
 again still does not bring it back.
+
+**On a sheet.** Each of `players` may have `cells`, from address to text. An address is
+`section.section repeat.line.line repeat`, each from 0. A seat with cells gets its score from them;
+`score_text` is then not used. `sheet_repeats` is how often a repeating section (`"1": 3`) or line
+(`"0.0.2": 2`) was used. At most 2,000 cells in a play; 422 `bad_cell` for an address the sheet does
+not have, `other_game` for a sheet of another game.
+
+**Times.** `started_at` and `entered_at` are when scoring began and when the play was saved, with a
+time zone. Neither can be later than now. With both, the play has `started_at` and `finished_at`.
+
+**Correcting.** `cells` and `sheet_repeats` left out are kept. A recorded score is worked out again
+only for a seat whose cells changed.
+
+## Score sheets
+
+| Request | Body | Result |
+|---|---|---|
+| `GET /api/v1/sheets?game_id=` | | `{sheets}`, the usual one first, each with all its versions |
+| `GET /api/v1/sheets/{id}` | | `{sheet}` |
+| `POST /api/v1/sheets` | `id?`, `version_id?`, `game_id`, `name`, `layout`, `is_usual?` | 201 `{sheet}`. A known `id`: 200 and the stored one |
+| `PATCH /api/v1/sheets/{id}` | `version`, `name?`, `is_usual: true?`, `layout?` | `{sheet}`. Another layout adds a version. 409 `stale_version` |
+
+A layout is `{format: 1, lang, score_type, sections}`. A section is
+`{kind: "group"|"round", label, max_repeat, has_subtotal, hide_label, is_extra, rows}` and a row
+`{label, labels, type: "number"|"checkbox"|"radio", value, negative, repeatable, is_extra, color,
+text_color, show_with_expansions, min_players, max_players, show_with_games?}`.
+`show_with_expansions` holds BoardGameGeek ids and `show_with_games` ids of games here. 422
+`empty_sheet` without a line, `too_large_sheet` past 300 lines or 200,000 characters.
+
+## Uploading from a phone
+
+`POST /api/v1/sync/additions` takes `{user_id, sent_at, entries: [{type, id, data}]}`, at most 100
+entries. `type` is `game`, `player`, `place` or `play`, and `data` the body of the matching `POST`.
+`user_id` must be who is signed in. `sent_at` is the phone's clock, by which its times are corrected.
+
+Each entry is taken on its own. The reply is `{results: [{id, status, code, message, errors,
+possible_duplicates}]}` with `status` `added`, `already`, `refused` or `failed`. A failed one may be
+sent again. An id already taken, also of a play since deleted, is `already`.
+
+## Two plays that may be one game
+
+| Request | Body | Result |
+|---|---|---|
+| `GET /api/v1/duplicates` | | `{pairs: [{id, version, plays}]}`, each play as `GET /plays/{id}` with `recorded_by` |
+| `POST /api/v1/duplicates/{id}` | `version`, `keep` (`"both"` or a play id), `other_version` | `{pair}`. Keeping one puts the other in the bin. 409 `stale_version` |
 
 ## Games, players and places
 
@@ -133,6 +178,6 @@ A join cannot be undone.
 
 `GET /api/v1/sync?since=&limit=` returns every committed change in order:
 `{changes: [{seq, type, id, op, version, data}], next, has_more, remaining}`. `type` is `user`,
-`game`, `player`, `place`, `sheet` or `play`; `op` is `upsert` or `delete`, and a deletion has no
+`game`, `player`, `place`, `sheet`, `play` or `duplicate`; `op` is `upsert` or `delete`, and a deletion has no
 data. Keep `next` and pass it as `since`; leave it out to start from the beginning. `limit` is 1 to
 500. 410 `resync_required` means the cursor belongs to another database: start again.

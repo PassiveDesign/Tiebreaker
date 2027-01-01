@@ -24,6 +24,7 @@ file adds only what is new. A change in the file is offered, never made by itsel
 one go to the record you kept, and the other one's name in the file is not offered as a change.
 
 **Score sheets.** A sheet that was only re-formatted, with the same cells and values, is no change.
+Imported sheets are shown with their plays and can be used for new ones: [SHEETS.md](SHEETS.md).
 
 **An import never deletes.** Something missing from a later file stays. Things BG Stats records as
 deleted are only counted. Something you deleted here is not brought back.

@@ -2,19 +2,20 @@
 
 A self-hosted board game scorer and play tracker for one household: one container with a web app.
 
-**Status: 0.2.0.** Score a game or record a past play, look through the history, correct and delete,
-see [statistics](docs/STATISTICS.md), and [import from BG Stats](docs/IMPORT.md). Backups are made
-every night. Offline use, score sheets and the link to
-[BowerShelf](https://github.com/PassiveDesign/BowerShelf) come later.
+**Status: 0.3.0.** Score a game or record a past play, on a plain total or a
+[score sheet](docs/SHEETS.md), also [without a connection](docs/OFFLINE.md); look through the history,
+correct and delete, see [statistics](docs/STATISTICS.md), and
+[import from BG Stats](docs/IMPORT.md). Backups are made every night. The link to
+[BowerShelf](https://github.com/PassiveDesign/BowerShelf) comes later.
 
-A game being scored lives on the phone that scores it until it is saved.
+Offline use needs [HTTPS](docs/HTTPS.md).
 
 ## Start
 
 With Docker Compose:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/PassiveDesign/Tiebreaker/v0.2.0/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/PassiveDesign/Tiebreaker/v0.3.0/docker-compose.yml
 docker compose up -d
 ```
 
@@ -84,6 +85,13 @@ owner. These were copied from it and then changed as needed:
   `web/src/lib/pages.ts`, `parts/VirtualList.tsx`, `Dialog.tsx`, `useModal.ts`, `Confirm.tsx`,
   `Toast.tsx`, `Backups.tsx`, `api/load.ts`, `forms/useSave.ts` and their tests;
   `docs/BACKUP.md`, `scripts/ci/restore_check.sh`, `household.py` and `doc_block.py`.
+
+- Added in 0.3.0: `web/src/local/` (`db`, `feed`, `link`, `reach`, `queue`, `sync`, `copy`, `add`,
+  and the shape of `snapshot`), the offline parts of `api/client.ts`, `api/load.ts` and
+  `session.tsx`, `parts/SyncBanner.tsx`, `ServerButton.tsx`, `screens/Waiting.tsx`,
+  `worker/sw.js`, `worker.ts` and its part of `vite.config.ts`, `api/additions.py`,
+  `e2e/line.ts`, `offline.ts` and `updating.ts`, and the tests `store`, `queue`, `sync`, `reach`,
+  `start` (BowerShelf's `session`), `worker`, `replica`, `tests/replica.py` and `test_replica.py`.
 
 ## Licence
 

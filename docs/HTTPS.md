@@ -3,7 +3,8 @@
 ## Why a phone needs it
 
 Browsers allow offline pages and installing to the home screen only over HTTPS, or on `localhost`.
-Tiebreaker works over plain HTTP on your own network in a browser tab. HTTPS also keeps your
+Tiebreaker works over plain HTTP on your own network in a browser tab;
+[what works without a connection](OFFLINE.md) does not. HTTPS also keeps your
 password and session private on the way.
 
 The certificate must be one the phone trusts. Tiebreaker does not do TLS itself: put a reverse
