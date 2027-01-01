@@ -7,7 +7,7 @@ import { BackupLine } from "../parts/Backups";
 import { ErrorNote } from "../parts/ErrorNote";
 import { ServerLink } from "../parts/ServerButton";
 import { Heading } from "../parts/Heading";
-import { games } from "../play/drafts";
+import { useGames } from "../play/drafts";
 import { Link } from "../router";
 import { useSession } from "../session";
 import { Row } from "./History";
@@ -31,7 +31,7 @@ export function Home() {
   const overview = useLoad<Overview>("/overview");
   const latest = useLoad<{ items: HistoryItem[] }>("/history?limit=5");
   const records = useLoad<Records>("/records").data;
-  const held = games(user.id);
+  const held = useGames(user.id)?.games ?? [];
   const data = overview.data;
   const words = syncWords(useSync());
 
@@ -58,7 +58,7 @@ export function Home() {
           <ul className="list">
             {held.map((game) => (
               <li key={game.id} className="check-row">
-                <Link to={`/play/${game.id}`}>
+                <Link to={game.past ? `/past?game=${game.id}` : `/play/${game.id}`}>
                   Continue{" "}
                   {records?.games.find((item) => item.id === game.draft.game_id)?.name ?? "a game"}
                 </Link>

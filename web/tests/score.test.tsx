@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 // The score screen: the pad, the total of a sum, the lead, hidden totals and the timer.
+import "fake-indexeddb/auto";
+
 import { act, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "../src/api/client";
+import { closeCopy, database } from "../src/local/copy";
+import { link } from "../src/local/link";
+import { queued } from "../src/local/queue";
 import { emptyDraft, newSeat } from "../src/lib/playform";
-import { forgetMemory, games, keep } from "../src/play/drafts";
+import { forgetMemory, games, keep, settled } from "../src/play/drafts";
 import { Score } from "../src/screens/Score";
 import { drawing, typeInto } from "./drawn";
 import { records } from "./sample";
@@ -15,9 +20,13 @@ vi.mock("../src/session", () => ({ useSession: () => ({ user: { id: "u1" }, user
 let page: ReturnType<typeof drawing>;
 
 beforeEach(async () => {
-  vi.useFakeTimers({ now: 1_000_000 });
+  // The database runs on real microtasks; only the clock is steered.
+  vi.useFakeTimers({
+    now: 1_000_000,
+    toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+  });
   page = drawing();
-  keep("u1", {
+  await keep("u1", {
     id: "y9",
     draft: { ...emptyDraft(), game_id: "g1", seats: [newSeat("p1", "One"), newSeat("p2", "Two")] },
     timer: { since: null, sum: 0 },
@@ -26,15 +35,22 @@ beforeEach(async () => {
   });
   vi.spyOn(api, "get").mockResolvedValue(records as never);
   await page.draw(createElement(Score, { id: "y9" }));
+  await vi.waitFor(() => expect(page.box.querySelector(".seat")).not.toBeNull());
 });
 
-afterEach(() => {
+afterEach(async () => {
   page.done();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  await settled();
   localStorage.clear();
   forgetMemory();
+  link.reset();
+  await closeCopy();
+  indexedDB.deleteDatabase("tiebreaker");
 });
+
+const held = async () => (await games("u1")).games;
 
 const press = async (words: string) => {
   const found = [...page.box.querySelectorAll("button, label")].find(
@@ -56,7 +72,7 @@ describe("score", () => {
     expect(page.box.querySelector('[role="status"]')?.textContent).toBe("Leading: Two");
     await press("Delete the last character");
     expect(total("Two")).toBe("3");
-    expect(games("u1")[0]!.draft.seats[0]!.score).toBe("23+4");
+    expect((await held())[0]!.draft.seats[0]!.score).toBe("23+4");
     await press("Hide totals");
     expect(total("One")).toBeUndefined();
     expect(page.box.textContent).not.toContain("Leading");
@@ -70,7 +86,7 @@ describe("score", () => {
     await act(async () => vi.advanceTimersByTime(60_000));
     expect(page.box.querySelector('[role="timer"]')?.textContent).toBe("2:05");
     await press("Finish");
-    expect(games("u1")[0]!.draft.duration).toBe("2");
+    expect((await held())[0]!.draft.duration).toBe("2");
   });
 
   const minutesTaken = () =>
@@ -95,23 +111,62 @@ describe("score", () => {
     await play(5);
     await press("Finish");
     expect(minutesTaken().value).toBe("40");
-    expect(games("u1")[0]!.draft.duration).toBe("40");
+    expect((await held())[0]!.draft.duration).toBe("40");
   });
 
-  it("keeps the game when saving fails, and sends no winner nobody chose", async () => {
-    const post = vi
-      .spyOn(api, "post")
-      .mockRejectedValue(new ApiError(0, "offline", "Could not reach it"));
+  /** Let the database and React finish, until it is so. */
+  const until = (check: () => unknown) =>
+    vi.waitFor(async () => {
+      await act(async () => new Promise((done) => setImmediate(done)));
+      await check();
+    });
+  const ready = async () => {
     await press("Finish");
     await press("Save the play");
-    expect(page.box.querySelector('[role="alert"]')?.textContent).toBe("Could not reach it");
-    expect(games("u1")).toHaveLength(1);
-    expect(page.box.textContent).toContain("Try again");
-    const body = post.mock.calls[0]![1] as { id: string; players: object[] };
-    expect(body.id).toBe("y9");
-    expect(body.players[0]).not.toHaveProperty("winner");
-    post.mockResolvedValue({} as never);
+  };
+  const result = (status: "added" | "refused", id = "y9") => ({
+    results: [
+      {
+        id,
+        status,
+        code: status === "refused" ? "unknown_id" : null,
+        message: status === "refused" ? "Somebody is gone" : null,
+        errors: [],
+        possible_duplicates: [],
+      },
+    ],
+  });
+
+  it("is kept in the queue, and gone from the games, when there is no server", async () => {
+    vi.spyOn(api, "fetch").mockRejectedValue(new ApiError(0, "offline", "Could not reach it"));
+    await press("One");
+    await press("5");
+    await ready();
+    await until(async () => expect(await held()).toEqual([]));
+    const [entry] = await queued((await database())!);
+    expect(entry).toMatchObject({ id: "y9", type: "play", state: "waiting" });
+    const body = entry!.data as { players: object[]; started_at: string; entered_at: string };
+    expect(body.players).toMatchObject([
+      { score_text: "5", winner: true },
+      { score_text: null, winner: false },
+    ]);
+    expect(body.started_at).toBe("1970-01-01T00:00:00.001Z");
+    expect(Date.parse(body.entered_at)).toBeGreaterThanOrEqual(1_000_000);
+  });
+
+  it("stays a game, and says why, when the server refuses it", async () => {
+    vi.spyOn(api, "fetch").mockResolvedValue({ user: { id: "u1" }, csrf_token: "t" } as never);
+    const post = vi.spyOn(api, "post").mockResolvedValue(result("refused") as never);
+    // The test before leaves the connection marked as lost.
+    link.reset();
+    await ready();
+    await until(() =>
+      expect(page.box.querySelector('[role="alert"]')?.textContent).toBe("Somebody is gone"),
+    );
+    expect((await held()).map((game) => game.id)).toEqual(["y9"]);
+    expect(await queued((await database())!)).toEqual([]);
+    post.mockResolvedValue(result("added") as never);
     await press("Try again");
-    expect(games("u1")).toEqual([]);
+    await until(async () => expect(await held()).toEqual([]));
   });
 });

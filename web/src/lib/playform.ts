@@ -1,5 +1,5 @@
 // A whole play as a form holds it, and the bodies made from it.
-import type { Play, PlayReply } from "../api/types";
+import type { Layout, Play, PlayReply } from "../api/types";
 import { newId } from "./id";
 import { parse } from "./scores";
 import { today } from "./words";
@@ -16,6 +16,15 @@ export interface SeatDraft {
   role: string;
   start_player: boolean;
   new_to_game: boolean;
+  cells?: Record<string, string>;
+}
+
+/** The sheet a play is scored on, copied into it at the start. */
+export interface DraftSheet {
+  sheet_id: string;
+  version_id: string;
+  name: string;
+  layout: Layout;
 }
 
 export interface PlayDraft {
@@ -32,6 +41,11 @@ export interface PlayDraft {
   together: boolean | null;
   /** Whether the person has chosen the winners of a new play. */
   chosen: boolean;
+  sheet?: DraftSheet | null;
+  repeats?: Record<string, number>;
+  /** The game's name and rules as they were at the start, for when its record is gone. */
+  game_name?: string;
+  rule?: Rule;
 }
 
 export function newSeat(player_id: string | null, name: string): SeatDraft {
@@ -179,16 +193,27 @@ const seatBody = (seat: SeatDraft) => ({
   new_to_game: seat.new_to_game,
 });
 
-/** For `POST /plays`. Winners are sent only when a person chose them. */
-export function newBody(id: string, draft: PlayDraft, game: Rule) {
+/** When Save was pressed, and for a game scored at the table when it began. */
+export interface Times {
+  entered: number;
+  started?: number;
+}
+
+/** The body of a new play. Each seat says its winner mark as it was shown. */
+export function newBody(id: string, draft: PlayDraft, game: Rule, times: Times) {
   const shown = ticked(draft, game);
+  const sheet = draft.sheet ?? null;
   return {
     id,
     ...shared(draft),
     players: draft.seats.map((seat, position) => ({
       ...seatBody(seat),
-      ...(draft.chosen ? { winner: shown[position]! } : {}),
+      winner: shown[position]!,
+      ...(sheet ? { cells: seat.cells ?? {} } : {}),
     })),
+    ...(sheet ? { sheet_version_id: sheet.version_id, sheet_repeats: draft.repeats ?? {} } : {}),
+    entered_at: new Date(times.entered).toISOString(),
+    ...(times.started === undefined ? {} : { started_at: new Date(times.started).toISOString() }),
   };
 }
 

@@ -1,24 +1,35 @@
 // Choosing games, people, places and expansions, and adding one on the spot.
 import { useState } from "react";
 
-import { api, messageOf } from "../api/client";
-import type { GameRecord, PlayerRecord, Records, RecordRow } from "../api/types";
+import { messageOf } from "../api/client";
+import type { AdditionType, GameRecord, Records } from "../api/types";
+import { newId } from "../lib/id";
+import { saveRecord } from "../local/add";
 import { useSession } from "../session";
 import { ErrorNote } from "./ErrorNote";
 import { NewGame, Picker } from "./Picker";
 
-/** Add a record, and say what went wrong when that fails. */
-function useAdd(reload: () => void) {
+/** Add a record on this phone, and say what went wrong when that fails. */
+function useAdd({ reload, onAdding }: Common) {
+  const { user } = useSession();
   const [problem, setProblem] = useState("");
-  async function add<T>(path: string, body: object): Promise<T | undefined> {
+  /** The new record's id, or undefined when it could not be added. */
+  async function add(
+    type: Exclude<AdditionType, "play">,
+    data: { name: string } & Record<string, unknown>,
+  ): Promise<string | undefined> {
     setProblem("");
+    onAdding?.(true);
+    const id = newId();
     try {
-      const made = await api.post<T>(path, body);
+      await saveRecord({ type, id, data, user_id: user.id, label: data.name });
       reload();
-      return made;
+      return id;
     } catch (error) {
       setProblem(messageOf(error));
       return undefined;
+    } finally {
+      onAdding?.(false);
     }
   }
   return { add, problem };
@@ -27,15 +38,33 @@ function useAdd(reload: () => void) {
 interface Common {
   records: Records;
   reload: () => void;
+  /** Told when a new record is on its way, and when it is kept. */
+  onAdding?: (adding: boolean) => void;
 }
 
+/** A game just made, as the records will soon show it. */
+const madeGame = (id: string, name: string, rules: object): GameRecord => ({
+  id,
+  name,
+  version: 0,
+  plays: 0,
+  last_played_on: null,
+  cooperative: false,
+  highest_wins: true,
+  no_points: false,
+  is_expansion: false,
+  as_expansion: 0,
+  bgg_id: null,
+  ...rules,
+});
+
 export function GameChoice({
-  records,
-  reload,
   value,
   onChoose,
+  ...common
 }: Common & { value: string | null; onChoose: (game: GameRecord) => void }) {
-  const { add, problem } = useAdd(reload);
+  const { records } = common;
+  const { add, problem } = useAdd(common);
   const [naming, setNaming] = useState("");
   const [open, setOpen] = useState(false);
   const chosen = records.games.find((game) => game.id === value);
@@ -65,8 +94,8 @@ export function GameChoice({
           name={naming}
           onClose={() => setNaming("")}
           onAdd={(rules) =>
-            void add<GameRecord>("/games", { name: naming, ...rules }).then(
-              (made) => made && pick(made),
+            void add("game", { name: naming, ...rules }).then(
+              (id) => id && pick(madeGame(id, naming, rules)),
             )
           }
         />
@@ -78,18 +107,18 @@ export function GameChoice({
 
 /** Named players, and logins that have no player yet. */
 export function PersonChoice({
-  records,
-  reload,
   taken,
   onChoose,
   label = "Add a person",
+  ...common
 }: Common & {
   taken: readonly (string | null)[];
   onChoose: (id: string, name: string) => void;
   label?: string;
 }) {
   const { users } = useSession();
-  const { add, problem } = useAdd(reload);
+  const { records } = common;
+  const { add, problem } = useAdd(common);
   const tied = new Set(records.players.map((player) => player.user_id));
   const logins = users
     .filter((user) => !tied.has(user.id))
@@ -98,8 +127,8 @@ export function PersonChoice({
     (player) => !player.is_anonymous && !taken.includes(player.id),
   );
 
-  const make = (body: object) =>
-    void add<PlayerRecord>("/players", body).then((made) => made && onChoose(made.id, made.name));
+  const make = (body: { name: string; user_id?: string }) =>
+    void add("player", body).then((id) => id && onChoose(id, body.name));
 
   return (
     <>
@@ -119,12 +148,12 @@ export function PersonChoice({
 }
 
 export function PlaceChoice({
-  records,
-  reload,
   value,
   onChoose,
+  ...common
 }: Common & { value: string | null; onChoose: (id: string | null) => void }) {
-  const { add, problem } = useAdd(reload);
+  const { records } = common;
+  const { add, problem } = useAdd(common);
   const [open, setOpen] = useState(false);
   const chosen = records.places.find((place) => place.id === value);
   if (!open) {
@@ -155,7 +184,7 @@ export function PlaceChoice({
         items={records.places}
         onPick={(place) => pick(place.id)}
         onAdd={(name) =>
-          void add<RecordRow>("/places", { name }).then((made) => made && pick(made.id))
+          void add("place", { name }).then((id) => id && pick(id))
         }
       />
       <ErrorNote message={problem} />
@@ -164,13 +193,13 @@ export function PlaceChoice({
 }
 
 export function ExpansionChoice({
-  records,
-  reload,
   game,
   value,
   onChange,
+  ...common
 }: Common & { game: string | null; value: string[]; onChange: (ids: string[]) => void }) {
-  const { add, problem } = useAdd(reload);
+  const { records } = common;
+  const { add, problem } = useAdd(common);
   const [open, setOpen] = useState(false);
   const names = new Map(records.games.map((item) => [item.id, item.name]));
   const known = records.games.filter(
@@ -195,9 +224,7 @@ export function ExpansionChoice({
           items={known}
           onPick={(item) => pick(item.id)}
           onAdd={(name) =>
-            void add<GameRecord>("/games", { name, is_expansion: true }).then(
-              (made) => made && pick(made.id),
-            )
+            void add("game", { name, is_expansion: true }).then((id) => id && pick(id))
           }
         />
       ) : (

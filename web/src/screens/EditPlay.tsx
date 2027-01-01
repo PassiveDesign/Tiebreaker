@@ -1,7 +1,7 @@
 // Correct a play, from the version it was opened at.
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useLoad } from "../api/load";
 import type { PlayReply, Records } from "../api/types";
 import { PlayForm } from "../forms/PlayForm";
@@ -29,9 +29,26 @@ function Editing({
   const { stale, busy, problem, save, dismiss } = useSave([]);
   const online = useOnline();
 
+  /** The seats the server had when it last refused a save. */
+  const theirs = useRef<Set<string> | null>(null);
+
   const send = async (version: number) => {
     const game = records.games.find((item) => item.id === draft.game_id);
-    await api.put(`/plays/${id}`, correctionBody(version, draft, game));
+    const body = correctionBody(version, draft, game);
+    // A seat the other person removed goes as a new one.
+    const held = theirs.current;
+    const players = body.players.map((seat) =>
+      held && seat.seat_id && !held.has(seat.seat_id) ? { ...seat, seat_id: null } : seat,
+    );
+    try {
+      await api.put(`/plays/${id}`, { ...body, players });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "stale_version") {
+        const current = error.extra.current as PlayReply;
+        theirs.current = new Set(current.play.players.map((seat) => seat.id));
+      }
+      throw error;
+    }
     navigate(`/plays/${id}`, { replace: true });
   };
 

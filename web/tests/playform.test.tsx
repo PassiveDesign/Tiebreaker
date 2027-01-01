@@ -57,6 +57,8 @@ const two = (game_id: string): PlayDraft => ({
 });
 
 describe("play form", () => {
+  const won = (body: { players: object[] }) =>
+    body.players.map((seat) => "winner" in seat && seat.winner);
   it("asks whether everybody won a co-operative game", async () => {
     const save = vi.fn();
     await page.draw(createElement(Held, { first: two("g2"), fresh: true, save }));
@@ -66,18 +68,18 @@ describe("play form", () => {
     await press("Everybody won");
     await press("Save");
     expect(save).toHaveBeenCalled();
-    const body = newBody("id", now, records.games[1]!);
+    const body = newBody("id", now, records.games[1]!, { entered: 0 });
     expect(body.players.map((seat) => "winner" in seat && seat.winner)).toEqual([true, true]);
   });
 
-  it("leaves the winners of a new play to the server until they are touched", async () => {
+  it("sends the winners of a new play as they are shown", async () => {
     await page.draw(createElement(Held, { first: two("g1"), fresh: true, save: () => {} }));
     const scores = [...page.box.querySelectorAll<HTMLInputElement>('input[type="text"]')];
     await typeInto(scores[0]!, "3+4");
     expect(page.box.textContent).toContain("By the scores: One");
-    expect(newBody("id", now, records.games[0]!).players[0]).not.toHaveProperty("winner");
+    expect(won(newBody("id", now, records.games[0]!, { entered: 0 }))).toEqual([true, false]);
     await press("Two won");
-    const body = newBody("id", now, records.games[0]!);
+    const body = newBody("id", now, records.games[0]!, { entered: 0 });
     expect(body.players.map((seat) => "winner" in seat && seat.winner)).toEqual([true, true]);
   });
 
@@ -94,8 +96,6 @@ describe("play form", () => {
     expect(body.winner_note).toBe("more coins");
   });
 
-  const won = (body: { players: object[] }) =>
-    body.players.map((seat) => "winner" in seat && seat.winner);
   /** A recorded co-operative play, with these marks. */
   const recorded = (...marks: boolean[]): PlayDraft => ({
     ...two("g2"),
@@ -126,7 +126,7 @@ describe("play form", () => {
     await page.draw(createElement(Held, { first, fresh: true, save: () => {} }));
     await press("Everybody won");
     await add("Two");
-    expect(won(newBody("id", now, records.games[1]!))).toEqual([true, true]);
+    expect(won(newBody("id", now, records.games[1]!, { entered: 0 }))).toEqual([true, true]);
   });
 
   it("leaves a mixed co-operative play as recorded until the result changes", async () => {

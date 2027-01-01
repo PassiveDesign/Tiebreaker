@@ -1,7 +1,7 @@
 // Scoring a game at the table: totals, who leads, a timer, and finishing.
 import { useEffect, useState, type FormEvent } from "react";
 
-import { api, ApiError, messageOf } from "../api/client";
+import { ApiError, messageOf } from "../api/client";
 import { useLoad } from "../api/load";
 import type { GameRecord, Records } from "../api/types";
 import { Field } from "../forms/Field";
@@ -16,10 +16,22 @@ import {
   type SeatDraft,
 } from "../lib/playform";
 import { parse } from "../lib/scores";
+import { dayWords } from "../lib/words";
+import { save as saveEntry } from "../local/add";
+import { database } from "../local/copy";
+import { reopen } from "../local/queue";
 import { EmptyPage } from "../parts/EmptyPage";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
-import { discard, elapsed, game as held, keep, minutes, type Game } from "../play/drafts";
+import {
+  discard,
+  elapsed,
+  keep,
+  minutes,
+  settled,
+  useGame,
+  type Game,
+} from "../play/drafts";
 import { Link, navigate } from "../router";
 import { useSession } from "../session";
 
@@ -106,17 +118,19 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   useAwake();
+  // Another tab may have gone on with this game.
+  useEffect(() => setGame(first), [first]);
 
   const { draft } = game;
   const rules: GameRecord | undefined = records.games.find((item) => item.id === draft.game_id);
-  const rule = rules ?? {};
+  const rule = rules ?? draft.rule ?? {};
   const winners = ticked(draft, rule);
   const leading = suggested(draft, rule);
 
   // Saved on every change.
   const change = (next: Game) => {
     setGame(next);
-    setStored(keep(user.id, next));
+    void keep(user.id, next).then(setStored);
   };
   const edit = (next: PlayDraft) => change({ ...game, draft: next });
   const seatChange = (key: string, more: Partial<SeatDraft>) =>
@@ -143,14 +157,31 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
 
   async function save(event?: FormEvent) {
     event?.preventDefault();
-    const short = missing(draft, rules, true);
+    const short = missing(draft, rule, true);
     setProblem(short);
     if (short) return;
     setBusy(true);
+    const entered = Date.now();
+    const done = { ...game, finished_at: entered };
+    change(done);
+    await settled();
+    const name = rules?.name ?? draft.game_name ?? "A game";
     try {
-      await api.post("/plays", newBody(game.id, draft, rule));
+      await saveEntry(
+        {
+          id: game.id,
+          type: "play",
+          user_id: user.id,
+          label: `${name} · ${dayWords(draft.played_on)}`,
+          data: newBody(game.id, draft, rule, { entered, started: game.started_at }),
+          game: done,
+        },
+        game.id,
+      );
     } catch (error) {
-      // The game stays on the phone until the server has it.
+      // A refused play comes back from the queue to the games, to be repaired.
+      const db = await database();
+      if (db) await reopen(db, game.id);
       setBusy(false);
       const fields =
         error instanceof ApiError
@@ -158,7 +189,7 @@ function Scoring({ first, records }: { first: Game; records: Records }) {
           : "";
       return setProblem(fields || messageOf(error));
     }
-    discard(user.id, game.id);
+    await discard(user.id, game.id);
     navigate(`/plays/${game.id}`, { replace: true });
   }
 
@@ -322,7 +353,8 @@ function at(winners: boolean[]): number[] {
 export function Score({ id }: { id: string }) {
   const { user } = useSession();
   const records = useLoad<Records>("/records");
-  const [found] = useState(() => held(user.id, id));
+  const found = useGame(user.id, id);
+  if (found === undefined) return <p className="page">Loading…</p>;
   if (!found) {
     return (
       <EmptyPage title="No such game">
@@ -334,7 +366,7 @@ export function Score({ id }: { id: string }) {
   const name = records.data?.games.find((game) => game.id === found.draft.game_id)?.name;
   return (
     <div className="page">
-      <Heading>{name ?? "Scoring"}</Heading>
+      <Heading>{name ?? found.draft.game_name ?? "Scoring"}</Heading>
       <ErrorNote message={records.error?.message} />
       {records.data ? <Scoring first={found} records={records.data} /> : <p>Loading…</p>}
     </div>
