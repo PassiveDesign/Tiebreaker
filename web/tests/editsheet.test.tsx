@@ -125,6 +125,13 @@ describe("building a sheet", () => {
     expect(rounds!.rows[0]).toMatchObject({ type: "radio", value: "1", min_players: 3 });
   });
 
+  it("keeps a new line open while it is typed into", async () => {
+    navigate("/sheets/new?game=g1");
+    await page.draw(createElement(EditSheet, { id: null }));
+    await type(line("Line 1"), "Name of the line", "C");
+    expect(page.box.querySelector("details")!.open).toBe(true);
+  });
+
   it("sends an imported layout that was not changed as it was", async () => {
     const patch = vi.spyOn(api, "patch").mockResolvedValue({} as never);
     await page.draw(createElement(EditSheet, { id: imported.id }));

@@ -50,7 +50,6 @@ function Editing({
   const [problem, setProblem] = useState("");
   const [theirs, setTheirs] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
-  const [added, setAdded] = useState<ReadonlySet<object>>(new Set());
   const keys = useKeys();
   const expansions = records.games.filter(
     (item) => (item.is_expansion || item.as_expansion > 0) && item.id !== game,
@@ -103,11 +102,9 @@ function Editing({
         key={keys.of(row)}
         row={row}
         name={`Line ${index + 1}`}
-        open={added.has(row) || (!base && !row.label)}
         expansions={expansions}
         onChange={(next) => {
           keys.keep(row, next);
-          if (added.has(row)) setAdded(new Set([...added, next]));
           rows(section.rows.map((found, i) => (i === index ? next : found)));
         }}
         onUp={() => rows(moved(section.rows, index, -1))}
@@ -172,11 +169,7 @@ function Editing({
             <div className="actions">
               <button
                 type="button"
-                onClick={() => {
-                  const row = newRow();
-                  setAdded(new Set([...added, row]));
-                  change(at, { ...section, rows: [...section.rows, row] });
-                }}
+                onClick={() => change(at, { ...section, rows: [...section.rows, newRow()] })}
               >
                 Add a line to {title.toLowerCase()}
               </button>

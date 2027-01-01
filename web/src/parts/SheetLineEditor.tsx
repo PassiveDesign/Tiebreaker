@@ -1,4 +1,6 @@
 // One line of a sheet being built, as a card that folds.
+import { useState } from "react";
+
 import type { GameRecord, SheetRow } from "../api/types";
 import { Field } from "../forms/Field";
 import { SWATCHES } from "../lib/sheetedit";
@@ -12,7 +14,6 @@ const KINDS: [SheetRow["type"], string][] = [
 export function LineEditor({
   row,
   name,
-  open,
   expansions,
   onChange,
   onUp,
@@ -23,8 +24,6 @@ export function LineEditor({
   row: SheetRow;
   /** What the line is called while it has no name. */
   name: string;
-  /** A new line starts unfolded. */
-  open: boolean;
   expansions: readonly GameRecord[];
   onChange: (row: SheetRow) => void;
   onUp: () => void;
@@ -33,6 +32,8 @@ export function LineEditor({
   onRemove: () => void;
 }) {
   const set = (more: Partial<SheetRow>) => onChange({ ...row, ...more });
+  // A line without a name starts unfolded, and stays as the person leaves it.
+  const [open] = useState(!row.label);
   const games = row.show_with_games ?? [];
   const uses = (game: GameRecord) =>
     games.includes(game.id) ||
