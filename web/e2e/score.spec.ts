@@ -9,7 +9,7 @@ const person = (page: Page, name: string) => page.getByRole("group", { name, exa
 
 /** Choose someone by name in the picker of people. */
 async function choose(page: Page, name: string): Promise<void> {
-  await page.getByLabel("Add a person").fill(name);
+  await page.getByLabel("Add a person", { exact: true }).fill(name);
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
 }
@@ -53,7 +53,7 @@ test("two people and a guest, then an overruled winner", async ({ page }) => {
 
   await start(page, game.name, [first, second]);
   // The guest is added on the spot.
-  await page.getByLabel("Add a person").fill(guest);
+  await page.getByLabel("Add a person", { exact: true }).fill(guest);
   await page.getByRole("button", { name: `Add “${guest}”` }).click();
   await page.getByRole("button", { name: "Start scoring" }).click();
   await heading(page, game.name);

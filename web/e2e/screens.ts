@@ -76,7 +76,7 @@ export async function screens(
         const remove = shown.getByRole("button", { name: /^Remove / });
         while (await remove.count()) await remove.first().click();
         for (const name of [one.name, two.name]) {
-          await shown.getByLabel("Add a person").fill(name);
+          await shown.getByLabel("Add a person", { exact: true }).fill(name);
           await shown.getByRole("button", { name, exact: true }).click();
         }
         await shown.getByRole("button", { name: "Start scoring" }).click();

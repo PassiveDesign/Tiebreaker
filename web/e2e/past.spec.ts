@@ -28,7 +28,7 @@ test("a play of last year", async ({ page }) => {
   await page.getByRole("button", { name: `Add “${place}”` }).click();
   await expect(page.getByText(place)).toBeVisible();
   for (const name of [one.name, two.name]) {
-    await page.getByLabel("Add a person").fill(name);
+    await page.getByLabel("Add a person", { exact: true }).fill(name);
     await page.getByRole("button", { name, exact: true }).click();
   }
   await page.getByLabel(`Score of ${one.name}`).fill("12");
