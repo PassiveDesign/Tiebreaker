@@ -1,0 +1,43 @@
+# Local values, never committed
+.env
+.env.*
+!.env.example
+LOCAL-ENV.md
+data/
+/config/
+
+# Working documents
+plan*.md
+research/
+
+# Database artifacts
+*.db
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Web
+node_modules/
+/web/dist/
+/build/
+playwright-report/
+test-results/
+
+# Logs, OS
+*.log
+.DS_Store
+
+# BG Stats exports hold real names
+BGStatsExport*.json
+*.bgsplay
