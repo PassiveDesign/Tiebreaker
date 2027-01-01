@@ -444,8 +444,8 @@ def full_sheet() -> Json:
     expansion and two people: 29 and 30.
     """
     games = [
-        game(1, "Sheet Game"),
-        game(2, "Sheet Expansion", isBaseGame=0, isExpansion=1, bggId=BGG_EXPANSION),
+        game(71, "Sheet Game"),
+        game(72, "Sheet Expansion", isBaseGame=0, isExpansion=1, bggId=BGG_EXPANSION),
     ]
     players = [
         player(n, name) for n, name in enumerate(("Player One", "Player Two", "Player Three"), 1)
@@ -453,15 +453,15 @@ def full_sheet() -> Json:
     plays = [
         play(
             301,
-            1,
+            71,
             "2020-04-01",
             [score(1, "31", True), score(2, "30"), score(3, "0")],
-            expansionPlays=[{"gameRefId": 2, "bggId": 0}],
+            expansionPlays=[{"gameRefId": 72, "bggId": 0}],
             scoresheet=_full_filled(True),
         ),
         play(
             302,
-            1,
+            71,
             "2020-04-02",
             [score(1, "29"), score(2, "30", True)],
             scoresheet=_full_filled(False),

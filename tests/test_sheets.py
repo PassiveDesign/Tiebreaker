@@ -122,7 +122,7 @@ def test_an_import_does_not_take_the_mark_from_a_sheet_built_here(
     house = House(
         client,
         exports.export(
-            games=[exports.game(1, "Sheet Game")], players=[exports.player(1, "Player One")]
+            games=[exports.game(71, "Sheet Game")], players=[exports.player(1, "Player One")]
         ),
     )
     built = make(house).json()["sheet"]

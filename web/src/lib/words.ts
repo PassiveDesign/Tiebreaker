@@ -21,6 +21,7 @@ export function fold(text: string): string {
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replaceAll("ß", "ss")
+    .replaceAll("ς", "σ")
     .replaceAll("æ", "ae")
     .replaceAll("ø", "o");
 }
