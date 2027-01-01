@@ -197,3 +197,40 @@ def test_the_log_holds_counts_only(
     for private in (*PRIVATE, PASSPHRASE):
         assert private not in caplog.text
         assert private not in failed.text
+
+
+def test_a_tag_reference_of_the_wrong_kind_is_read(client: TestClient, account: Account) -> None:
+    data = exports.everything()
+    data["plays"][0]["tags"] = [{"tagRefId": {}}]
+    assert {"bad_value"} <= {odd["code"] for odd in preview(client, data)["odd"]}
+    assert send(client, data).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("name", "paths"), [("plan", ("preview",)), ("read", ("preview", "import"))]
+)
+def test_a_failure_names_nothing(
+    client: TestClient,
+    account: Account,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    paths: tuple[str, ...],
+) -> None:
+    def broken(*_: object, **__: object) -> None:
+        raise TypeError(f"Player One {exports.EMAIL}")
+
+    monkeypatch.setattr(f"tiebreaker.api.imports.{name}", broken)
+    text = exports.text_of(exports.everything())
+    for path in paths:
+        url, body = (PREVIEW, {}) if path == "preview" else (IMPORTS, {"digest": "x"})
+        response = client.post(url, json={"text": text} | body)
+        assert response.status_code == 500
+        assert response.json()["detail"] == {
+            "code": f"{path}_failed",
+            "message": f"The {path} failed. Nothing was changed",
+        }
+        assert f"The {path} failed: TypeError" in caplog.text
+        for private in PRIVATE:
+            assert private not in response.text
+            assert private not in caplog.text

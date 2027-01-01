@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -12,7 +12,7 @@ import pytest
 from tests import exports
 from tests.exports import uid
 from tiebreaker.bgstats.plan import Plan, plan
-from tiebreaker.bgstats.read import read
+from tiebreaker.bgstats.read import content_digest, read
 from tiebreaker.bgstats.write import Refused, Result, write
 from tiebreaker.db import Database
 from tiebreaker.migrate import migrate
@@ -500,3 +500,81 @@ def test_a_layout_is_made_into_one_sheet(database: Database) -> None:
     bring_in(database, data)
     assert (count(database, "sheets"), count(database, "sheet_versions")) == (1, 1)
     assert column(database, 3, "sheet_version_id") == column(database, 1, "sheet_version_id")
+
+
+def case_of(data: exports.Json, case: int) -> exports.Json:
+    [found] = [item for item in data["plays"] if item["uuid"] == uid("play", case)]
+    return found  # type: ignore[no-any-return]
+
+
+def _respaced(data: exports.Json) -> None:
+    play = case_of(data, 15)
+    play["scoresheet"] = json.dumps(json.loads(play["scoresheet"]), indent=3, sort_keys=True)
+
+
+def _no_sheet_said_differently(data: exports.Json) -> None:
+    del case_of(data, 11)["scoresheet"]
+    case_of(data, 16)["scoresheet"] = "null"
+    case_of(data, 116)["scoresheet"] = None
+
+
+def _score_uuid_of_the_player(data: exports.Json) -> None:
+    entry = case_of(data, 1)["playerScores"][0]
+    entry["metaData"] = exports.meta(scoreUuid=uid("player", 1))
+
+
+def _expansions_in_the_other_order(data: exports.Json) -> None:
+    case_of(data, 119)["expansionPlays"].reverse()
+
+
+def _two_expansions() -> exports.Json:
+    data = exports.everything()
+    case_of(data, 119)["expansionPlays"].append({"gameRefId": 6, "bggId": 78})
+    return data
+
+
+@pytest.mark.parametrize(
+    "rewrite",
+    [
+        _respaced,
+        _no_sheet_said_differently,
+        _score_uuid_of_the_player,
+        _expansions_in_the_other_order,
+    ],
+)
+def test_another_way_of_writing_it_is_no_change(
+    database: Database, rewrite: Callable[[exports.Json], None]
+) -> None:
+    bring_in(database, _two_expansions())
+    data = _two_expansions()
+    rewrite(data)
+    before = dump(database)
+    assert preview(database, data).changed == ()
+    assert bring_in(database, data).import_id is None
+    assert dump(database) == before
+
+
+def test_the_same_edit_on_both_sides_is_no_change(imported: Database) -> None:
+    with imported.write() as connection:
+        connection.execute(
+            "UPDATE plays SET comments = ?, version = version + 1 WHERE id = ?",
+            ("A comment added later", entity(imported, "play", 1)),
+        )
+    assert preview(imported, exports.later()).changed == ()
+
+
+def test_links_in_the_old_form_offer_only_real_changes(imported: Database) -> None:
+    export = read(exports.text_of(exports.everything()))
+    with imported.write() as connection:
+        for play in export.plays:
+            connection.execute(
+                "UPDATE import_links SET content_digest = ? WHERE source_uuid = ?",
+                (content_digest(play.content(), "1:"), play.uuid),
+            )
+        connection.execute(
+            "UPDATE plays SET comments = 'Mine', version = version + 1 WHERE id = ?",
+            (entity(imported, "play", 2),),
+        )
+    assert preview(imported, exports.everything()).changed == ()
+    [change] = preview(imported, exports.later()).changed
+    assert change.uuid == uid("play", 1)

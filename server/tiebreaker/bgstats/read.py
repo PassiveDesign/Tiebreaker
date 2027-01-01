@@ -22,8 +22,10 @@ Raw = Mapping[str, Any]
 _MAX_NUMBER = 2**53
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?: [0-9]{2}:[0-9]{2}:[0-9]{2})?")
 _DIGITAL_TAGS = frozenset({"default_play_tag_digital", "digital"})
-# Changed when a later version imports more, so that old digests can be told apart.
-_DIGEST_FORMAT = "1:"
+# Changed when a later version imports more, so that old digests can be told apart. Plays are
+# compared in the second form; links written before it are still compared in the first.
+DIGEST_FORMAT = "1:"
+PLAY_DIGEST_FORMAT = "2:"
 
 
 class BadExport(ValueError):
@@ -44,10 +46,10 @@ class Odd:
     detail: str | None = None  # a field name, never a value
 
 
-def content_digest(content: Mapping[str, Any]) -> str:
+def content_digest(content: Mapping[str, Any], form: str = DIGEST_FORMAT) -> str:
     """One text for the imported fields of an object, to see whether a later file changed it."""
     text = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return _DIGEST_FORMAT + hashlib.sha256(text.encode()).hexdigest()
+    return form + hashlib.sha256(text.encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -398,9 +400,17 @@ def _play(
     if sheet is not None and not isinstance(sheet, str):
         read.report("bad_sheet")
         sheet = None
-    online = _inner(read.raw.get("metaData")).get("isOnlinePlay") == 1 or any(
-        tag.get("tagRefId") in digital_tags for tag in read.items("tags")
-    )
+    # The tags are read whatever else says it was online, so that a bad one is reported.
+    tagged = False
+    for tag in read.items("tags"):
+        ref = tag.get("tagRefId")
+        if ref is None:
+            continue
+        if isinstance(ref, int) and not isinstance(ref, bool):
+            tagged = tagged or ref in digital_tags
+        else:
+            read.report("bad_value", "tagRefId")
+    online = tagged or _inner(read.raw.get("metaData")).get("isOnlinePlay") == 1
     return Play(
         uuid=uuid,
         game=game,

@@ -7,13 +7,23 @@ The preview is this plan, and the import makes it again inside its write transac
 import hashlib
 import sqlite3
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 from typing import Any
 
 from tiebreaker import store
 from tiebreaker.bgstats import sheets
-from tiebreaker.bgstats.read import Export, Game, Odd, Place, Play, Player, content_digest
+from tiebreaker.bgstats.read import (
+    DIGEST_FORMAT,
+    PLAY_DIGEST_FORMAT,
+    Export,
+    Game,
+    Odd,
+    Place,
+    Play,
+    Player,
+    content_digest,
+)
 from tiebreaker.ids import canonical_id
 
 SOURCE = "bgstats"
@@ -121,14 +131,36 @@ def play_values(items: Mapping[tuple[str, str], Item], play: Play) -> dict[str, 
     }
 
 
+def _cells(sheet: sheets.Sheet | None, play: Play) -> list[tuple[sheets.Cell, int | None]]:
+    if sheet is None:
+        return []
+    return list(zip(sheet.cells, sheets.owners(sheet, play.entries), strict=True))
+
+
+def _cell_list(sheet: sheets.Sheet | None, play: Play) -> list[list[Any]]:
+    """The cells as they are compared: where, whose, and what was typed."""
+    return sorted(
+        [cell.address, str(cell.key if owner is None else owner), cell.score.text]
+        for cell, owner in _cells(sheet, play)
+    )
+
+
+def play_content(play: Play, sheet: sheets.Sheet | None) -> dict[str, Any]:
+    """What a play holds, without what only says how the file wrote it down."""
+    content = play.content()
+    content["players"] = [
+        {name: value for name, value in entry.items() if name != "score_uuid"}
+        for entry in content["players"]
+    ]
+    content["expansions"] = sorted(content["expansions"], key=repr)
+    content["sheet"] = None if sheet is None else sheet.layout_hash
+    content["cells"] = _cell_list(sheet, play)
+    return content
+
+
 def _comparable_file(
     items: Mapping[tuple[str, str], Item], play: Play, sheet: sheets.Sheet | None
 ) -> dict[str, Any]:
-    cells: list[list[Any]] = []
-    if sheet is not None:
-        for cell, owner in zip(sheet.cells, sheets.owners(sheet, play.entries), strict=True):
-            who = cell.key if owner is None else owner
-            cells.append([cell.address, str(who), cell.score.text])
     return {
         **play_values(items, play),
         "sheet": None if sheet is None else sheet.layout_hash,
@@ -139,7 +171,7 @@ def _comparable_file(
         "expansions": sorted(
             [items[("game", game)].entity_id, bgg_id] for game, bgg_id in play.expansions
         ),
-        "cells": sorted(cells),
+        "cells": _cell_list(sheet, play),
     }
 
 
@@ -242,27 +274,6 @@ def plan(connection: sqlite3.Connection, export: Export) -> Plan:
     records = _records(connection)
     items: dict[tuple[str, str], Item] = {}
 
-    def place_item(kind: str, uuid: str, content: Mapping[str, Any]) -> None:
-        digest = content_digest(content)
-        row = records.get((kind, uuid))
-        if row is None:
-            items[(kind, uuid)] = Item(kind, uuid, "new", canonical_id(None), 0, digest)
-            return
-        if row["deleted_at"] is not None:
-            state = "deleted_here"
-        else:
-            state = "same" if row["content_digest"] == digest else "changed"
-        items[(kind, uuid)] = Item(kind, uuid, state, row["entity_id"], row["version"], digest)
-
-    for game in export.games:
-        place_item("game", game.uuid, game.content())
-    for player in export.players:
-        place_item("player", player.uuid, player.content())
-    for place in export.places:
-        place_item("place", place.uuid, place.content())
-    for play in export.plays:
-        place_item("play", play.uuid, play.content())
-
     odd = list(export.odd)
     found_sheets: dict[str, sheets.Sheet] = {}
     for play in export.plays:
@@ -279,13 +290,52 @@ def plan(connection: sqlite3.Connection, export: Export) -> Plan:
         if sheets.differs(sheet, play.entries):
             odd.append(Odd("sheet_differs", "play", play.uuid))
 
+    def place_item(
+        kind: str,
+        uuid: str,
+        content: Mapping[str, Any],
+        *,
+        form: str = DIGEST_FORMAT,
+        older: Mapping[str, Any] | None = None,
+    ) -> None:
+        digest = content_digest(content, form)
+        row = records.get((kind, uuid))
+        if row is None:
+            items[(kind, uuid)] = Item(kind, uuid, "new", canonical_id(None), 0, digest)
+            return
+        if row["deleted_at"] is not None:
+            state = "deleted_here"
+        else:
+            # A link written before plays had their own form is compared the way it was made.
+            stored = row["content_digest"]
+            now = digest
+            if older is not None and stored.startswith(DIGEST_FORMAT):
+                now = content_digest(older, DIGEST_FORMAT)
+            state = "same" if stored == now else "changed"
+        items[(kind, uuid)] = Item(kind, uuid, state, row["entity_id"], row["version"], digest)
+
+    for game in export.games:
+        place_item("game", game.uuid, game.content())
+    for player in export.players:
+        place_item("player", player.uuid, player.content())
+    for place in export.places:
+        place_item("place", place.uuid, place.content())
+    for play in export.plays:
+        place_item(
+            "play",
+            play.uuid,
+            play_content(play, found_sheets.get(play.uuid)),
+            form=PLAY_DIGEST_FORMAT,
+            older=play.content(),
+        )
+
     changed: list[Change] = []
     objects: dict[tuple[str, str], Game | Player | Place] = {}
     objects.update({("game", game.uuid): game for game in export.games})
     objects.update({("player", player.uuid): player for player in export.players})
     objects.update({("place", place.uuid): place for place in export.places})
     plays = {play.uuid: play for play in export.plays}
-    for (kind, uuid), item in items.items():
+    for (kind, uuid), item in list(items.items()):
         if item.state != "changed":
             continue
         if kind == "play":
@@ -296,13 +346,18 @@ def plan(connection: sqlite3.Connection, export: Export) -> Plan:
         else:
             old = store.get(connection, kind, item.entity_id)
             new = object_values(objects[(kind, uuid)])
+        differences = _differences(old, new)
+        if not differences:
+            # The file writes it another way, or the same edit was made here: nothing to offer.
+            items[(kind, uuid)] = replace(item, state="same")
+            continue
         link = records[(kind, uuid)]
         changed.append(
             Change(
                 kind,
                 uuid,
                 item.entity_id,
-                _differences(old, new),
+                differences,
                 edited_here=item.version > link["entity_version"],
             )
         )

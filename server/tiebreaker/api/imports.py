@@ -7,6 +7,8 @@ Logs and replies to a failure hold no name, uuid or text from it.
 import json
 import logging
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Annotated, Any, Literal
 
@@ -63,6 +65,21 @@ def _read(text: str) -> Export:
         raise api_error(422, error.code, _MESSAGES[error.code]) from None
 
 
+@contextmanager
+def _guarded(what: Literal["preview", "import"]) -> Iterator[None]:
+    """Whatever goes wrong, the reply and the log hold nothing from the file."""
+    try:
+        yield
+    except Refused as error:
+        raise api_error(422, error.code, _MESSAGES[error.code]) from None
+    except Exception as error:
+        if getattr(error, "status_code", None) is not None:
+            raise
+        # The type only: a message or a traceback could hold something from the file.
+        logger.error("The %s failed: %s", what, type(error).__name__)
+        raise api_error(500, f"{what}_failed", f"The {what} failed. Nothing was changed") from None
+
+
 def _players(database: DatabaseDep, export: Export, found: Plan) -> list[dict[str, Any]]:
     plays = Counter(
         player
@@ -90,33 +107,34 @@ def _players(database: DatabaseDep, export: Export, found: Plan) -> list[dict[st
 
 @router.post("/imports/preview")
 def preview(body: Preview, user: CurrentUser, database: DatabaseDep) -> dict[str, Any]:
-    export = _read(body.text)
-    with database.read() as connection:
-        found = plan(connection, export)
-    return {
-        "digest": found.digest,
-        "app_version": export.app_version,
-        "exported_at": export.exported_at,
-        "counts": found.counts(),
-        "players": _players(database, export, found),
-        "changed": [
-            {
-                "kind": change.kind,
-                "uuid": change.uuid,
-                "fields": change.fields,
-                "edited_here": change.edited_here,
-            }
-            for change in found.changed
-        ],
-        "likely_duplicates": found.likely_duplicates,
-        "long_durations": found.long_durations,
-        "unknown_players": found.unknown_players,
-        "without_winner": found.without_winner,
-        "ignored": found.ignored,
-        "odd": [asdict(odd) for odd in found.odd],
-        "left_out": found.left_out,
-        "deleted_objects": found.deleted_objects,
-    }
+    with _guarded("preview"):
+        export = _read(body.text)
+        with database.read() as connection:
+            found = plan(connection, export)
+        return {
+            "digest": found.digest,
+            "app_version": export.app_version,
+            "exported_at": export.exported_at,
+            "counts": found.counts(),
+            "players": _players(database, export, found),
+            "changed": [
+                {
+                    "kind": change.kind,
+                    "uuid": change.uuid,
+                    "fields": change.fields,
+                    "edited_here": change.edited_here,
+                }
+                for change in found.changed
+            ],
+            "likely_duplicates": found.likely_duplicates,
+            "long_durations": found.long_durations,
+            "unknown_players": found.unknown_players,
+            "without_winner": found.without_winner,
+            "ignored": found.ignored,
+            "odd": [asdict(odd) for odd in found.odd],
+            "left_out": found.left_out,
+            "deleted_objects": found.deleted_objects,
+        }
 
 
 @router.post("/imports", status_code=201)
@@ -127,9 +145,9 @@ def import_export(
     database: DatabaseDep,
     clock: ClockDep,
 ) -> dict[str, Any]:
-    # Read before the write lock is taken; the plan is made again inside it.
-    export = _read(body.text)
-    try:
+    with _guarded("import"):
+        # Read before the write lock is taken; the plan is made again inside it.
+        export = _read(body.text)
         with database.write() as connection:
             found = plan(connection, export)
             if found.digest != body.digest:
@@ -145,14 +163,6 @@ def import_export(
                 logins=body.logins,
                 changes=[(item.kind, item.uuid) for item in body.changes],
             )
-    except Refused as error:
-        raise api_error(422, error.code, _MESSAGES[error.code]) from None
-    except Exception as error:
-        if getattr(error, "status_code", None) is not None:
-            raise
-        # The type only: a message or a traceback could hold something from the file.
-        logger.error("The import failed: %s", type(error).__name__)
-        raise api_error(500, "import_failed", "The import failed. Nothing was changed") from None
     if result.import_id is None:
         response.status_code = 200
     else:

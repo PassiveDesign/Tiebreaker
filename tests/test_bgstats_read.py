@@ -276,3 +276,20 @@ def test_deep_nesting_inside_a_string_ends_nothing() -> None:
 def test_the_address_and_user_name_go_nowhere() -> None:
     text = repr(loaded())
     assert exports.EMAIL not in text and "example_user" not in text
+
+
+@pytest.mark.parametrize("ref", [[], {}, "1", 1.5, True])
+@pytest.mark.parametrize("meta", [None, {"isOnlinePlay": 1}])
+def test_a_tag_reference_that_is_no_number(ref: object, meta: dict[str, int] | None) -> None:
+    over: dict[str, Any] = {"tags": [{"tagRefId": ref}, {}]}
+    if meta:
+        over["metaData"] = exports.meta(**meta)
+    export = loaded(one_play(**over))
+    assert [(odd.code, odd.detail) for odd in export.odd] == [("bad_value", "tagRefId")]
+    assert play_of(export, 1).online is bool(meta)
+
+
+def test_a_good_tag_beside_a_bad_one_still_counts() -> None:
+    data = one_play(tags=[{"tagRefId": []}, {"tagRefId": 1}])
+    data["tags"] = [{"id": 1, "name": "digital", "type": "Play"}]
+    assert play_of(loaded(data), 1).online
