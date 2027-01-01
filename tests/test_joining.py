@@ -262,3 +262,60 @@ def test_add_and_rename(client: TestClient, app: FastAPI) -> None:
     assert stale.status_code == 409
     assert stale.json()["detail"]["current"]["name"] == "New Name"
     assert client.patch("/api/v1/games/x", json={"version": 1}).status_code == 404
+
+
+def scored(house: House, **over: Any) -> Any:
+    """A game as a phone sends it, with the ids it chose before any join."""
+    body = {
+        "game_id": house.ids["Copy"],
+        "place_id": house.ids["Home Again"],
+        "played_on": "2025-03-01",
+        "players": [{"player_id": house.ids["Person 3"], "score_text": "5"}],
+    } | over
+    return house.client.post("/api/v1/plays", json=body)
+
+
+def test_a_game_scored_while_its_records_were_joined_away_is_still_saved(house: House) -> None:
+    assert join(house, "games", "Copy", "Kept").status_code == 200
+    assert join(house, "places", "Home Again", "Home").status_code == 200
+    response = scored(house)
+    assert response.status_code == 201, response.text
+    stored = response.json()["play"]
+    assert (stored["game_id"], stored["place_id"]) == (house.ids["Kept"], house.ids["Home"])
+
+
+def test_a_joined_person_is_followed_to_the_one_kept(house: House) -> None:
+    added = house.client.post("/api/v1/players", json={"name": "Guest"}).json()
+    again = house.client.post("/api/v1/players", json={"name": "Guest again"}).json()
+    house.ids.update({"Guest": added["id"], "Guest again": again["id"]})
+    assert join(house, "players", "Guest", "Guest again").status_code == 200
+    assert join(house, "players", "Guest again", "Person 3").status_code == 200
+    response = scored(house, players=[{"player_id": added["id"]}])
+    assert response.status_code == 201, response.text
+    assert response.json()["play"]["players"][0]["player_id"] == house.ids["Person 3"]
+
+
+def test_two_people_joined_during_a_game_do_not_stop_it_being_saved(house: House) -> None:
+    added = house.client.post("/api/v1/players", json={"name": "Guest"}).json()
+    house.ids["Guest"] = added["id"]
+    seats = [{"player_id": added["id"]}, {"player_id": house.ids["Person 3"]}]
+    assert join(house, "players", "Guest", "Person 3").status_code == 200
+    response = scored(house, players=seats)
+    assert response.status_code == 201, response.text
+    assert [seat["player_id"] for seat in response.json()["play"]["players"]] == [
+        house.ids["Person 3"]
+    ] * 2
+
+
+def test_joined_expansions_become_one_and_never_the_game_itself(house: House) -> None:
+    used = [house.ids["Extra"], house.ids["Extra Too"]]
+    assert join(house, "games", "Extra Too", "Extra").status_code == 200
+    response = scored(house, expansions=used)
+    assert response.status_code == 201, response.text
+    assert [item["game_id"] for item in response.json()["play"]["expansions"]] == [
+        house.ids["Extra"]
+    ]
+    assert join(house, "games", "Extra", "Kept").status_code == 200
+    response = scored(house, game_id=house.ids["Kept"], expansions=used[:1])
+    assert response.status_code == 201, response.text
+    assert response.json()["play"]["expansions"] == []

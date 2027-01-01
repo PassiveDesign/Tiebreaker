@@ -139,6 +139,14 @@ def _live(connection: sqlite3.Connection, table: str, entity_id: str) -> sqlite3
     return row
 
 
+def _kept(connection: sqlite3.Connection, table: str, entity_id: str) -> str:
+    """The record itself, or the one it was joined into since the phone chose it."""
+    query = f"SELECT merged_into FROM {table} WHERE id = ?"  # noqa: S608
+    while (row := connection.execute(query, (entity_id,)).fetchone()) and row[0] is not None:
+        entity_id = row[0]
+    return entity_id
+
+
 def _suggestion(
     game: sqlite3.Row, seats: list[tuple[float | None, str | None]]
 ) -> list[int] | None:
@@ -423,16 +431,26 @@ def add_play(
         ).fetchone():
             raise api_error(410, "gone", "That play was deleted")
 
-        game = _live(connection, "games", body.game_id)
-        if body.place_id is not None:
-            _live(connection, "places", body.place_id)
-        for seat in body.players:
-            _live(connection, "players", seat.player_id)
+        # A game may be joined away while it is still being scored. It is saved all the same,
+        # against the record kept: refusing it would leave the phone no way to save it.
+        game_id = _kept(connection, "games", body.game_id)
+        game = _live(connection, "games", game_id)
+        place_id = body.place_id
+        if place_id is not None:
+            place_id = _kept(connection, "places", place_id)
+            _live(connection, "places", place_id)
+        player_ids = [_kept(connection, "players", seat.player_id) for seat in body.players]
+        for player_id in player_ids:
+            _live(connection, "players", player_id)
+        # Judged as sent: a repeat that only a join made is kept, and can be corrected.
         if _twice(connection, (seat.player_id for seat in body.players)):
             raise api_error(422, "repeated_player", "Somebody is in this play twice")
         if len(set(body.expansions)) != len(body.expansions) or body.game_id in body.expansions:
             raise api_error(422, "bad_expansion", "An expansion is listed twice, or is the game")
-        for expansion in body.expansions:
+        # After a join two of them may be one, or one of them the game itself.
+        expansions = list(dict.fromkeys(_kept(connection, "games", e) for e in body.expansions))
+        expansions = [expansion for expansion in expansions if expansion != game_id]
+        for expansion in expansions:
             _live(connection, "games", expansion)
 
         suggested = _suggestion(game, totals)
@@ -446,8 +464,8 @@ def add_play(
             connection,
             play_id,
             {
-                "game_id": body.game_id,
-                "place_id": body.place_id,
+                "game_id": game_id,
+                "place_id": place_id,
                 "played_on": body.played_on.isoformat(),
                 "entered_at": entered.strftime("%Y-%m-%d %H:%M:%S"),
                 "duration_minutes": body.duration_minutes,
@@ -467,7 +485,7 @@ def add_play(
                 play_id,
                 {
                     "position": position,
-                    "player_id": seat.player_id,
+                    "player_id": player_ids[position],
                     "score_text": score.text,
                     "score_total": score.total,
                     "winner": position in winners,
@@ -477,7 +495,7 @@ def add_play(
                     "new_to_game": seat.new_to_game,
                 },
             )
-        for expansion in body.expansions:
+        for expansion in expansions:
             store.add_expansion(connection, play_id, expansion, None)
         stored = store.play(connection, play_id)
         record(

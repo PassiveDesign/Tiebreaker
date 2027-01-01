@@ -77,6 +77,9 @@ such as a nameless player or one already paired with somebody else.
 | `GET /api/v1/overview` | | `{plays, games, players, places, last_played_on, version}` |
 
 Each of `players` in a new play is
+An id of a game, player, place or expansion that has since been joined into another stands for the
+one kept, so that a game scored before the join can still be saved.
+
 `{player_id, score_text?, winner?, team?, role?, start_player?, new_to_game?}`. A score is text: a
 number or a sum such as `23+24-8`. If **no** player has the key `winner`, the winners suggested from
 the scores and the game's rule are used, and nobody wins when there is no suggestion. If any has it,
