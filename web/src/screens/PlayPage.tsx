@@ -13,6 +13,7 @@ import { Heading } from "../parts/Heading";
 import { NeedsConnection, ServerButton, ServerLink } from "../parts/ServerButton";
 import { SheetView } from "../parts/SheetView";
 import { useToast } from "../parts/Toast";
+import { TwiceLine } from "../parts/TwiceLine";
 import { Link, navigate } from "../router";
 
 export function PlayPage({ id }: { id: string }) {
@@ -73,6 +74,7 @@ export function PlayPage({ id }: { id: string }) {
         </div>
       ) : null}
       {play.ignored ? <p>Ignored: it counts nowhere.</p> : null}
+      <TwiceLine play={id} />
       {play.waiting ? <p>Waiting to upload. It can be corrected once it has arrived.</p> : null}
       <dl className="facts-list">
         <dt>Day</dt>

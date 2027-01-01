@@ -18,6 +18,7 @@ import { Play } from "./screens/Play";
 import { Records } from "./screens/Records";
 import { Score } from "./screens/Score";
 import { Statistics } from "./screens/Statistics";
+import { Twice } from "./screens/Twice";
 import { PlayPage } from "./screens/PlayPage";
 import { Settings } from "./screens/Settings";
 import { Sheets } from "./screens/Sheets";
@@ -30,7 +31,7 @@ import { SessionGate, type Gate } from "./session";
 const PAGES: readonly [to: string, label: string, under: readonly string[]][] = [
   ["/", "Home", []],
   ["/play", "Play", ["/past"]],
-  ["/history", "History", ["/plays", "/bin"]],
+  ["/history", "History", ["/plays", "/bin", "/twice"]],
   ["/statistics", "Statistics", ["/statistics"]],
   ["/settings", "Settings", ["/import", "/records", "/waiting", "/games", "/sheets"]],
 ];
@@ -105,6 +106,7 @@ const SCREENS: readonly [string, Screen][] = [
   ["/import", () => <Import />],
   ["/records", () => <Records />],
   ["/waiting", () => <Waiting />],
+  ["/twice", () => <Twice />],
   ["/games/:id/sheets", ({ id }) => <Sheets game={id!} />],
   ["/sheets/new", () => <EditSheet id={null} />],
   ["/sheets/:id/edit", ({ id }) => <EditSheet id={id!} />],

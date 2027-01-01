@@ -6,6 +6,7 @@ import { dayWords } from "../lib/words";
 import { BackupLine } from "../parts/Backups";
 import { ErrorNote } from "../parts/ErrorNote";
 import { ServerLink } from "../parts/ServerButton";
+import { TwiceLine } from "../parts/TwiceLine";
 import { Heading } from "../parts/Heading";
 import { useGames } from "../play/drafts";
 import { Link } from "../router";
@@ -47,6 +48,7 @@ export function Home() {
         </div>
       ) : null}
       <BackupLine />
+      <TwiceLine />
       {words ? (
         <p>
           <Link to="/waiting">{words}</Link>
