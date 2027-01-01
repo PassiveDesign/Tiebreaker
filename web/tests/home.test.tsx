@@ -4,7 +4,8 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "../src/api/client";
-import { dayWords, Home } from "../src/screens/Home";
+import { dayWords } from "../src/lib/words";
+import { Home } from "../src/screens/Home";
 import { drawing } from "./drawn";
 
 let page: ReturnType<typeof drawing>;

@@ -18,3 +18,18 @@ export function drawing() {
     },
   };
 }
+
+
+/** Type into a field the way React notices it. */
+export async function typeInto(
+  field: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+  value: string,
+): Promise<void> {
+  const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!;
+  await act(async () => {
+    own.set!.call(field, value);
+    field.dispatchEvent(
+      new Event(field instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
+    );
+  });
+}

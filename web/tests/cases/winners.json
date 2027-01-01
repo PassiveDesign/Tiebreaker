@@ -1,0 +1,12 @@
+[
+ [{}, [[10, null], [30, null], [20, null]], [1]],
+ [{"highest_wins": false}, [[10, null], [30, null], [20, null]], [0]],
+ [{}, [[30, null], [20, null], [30, null]], [0, 2]],
+ [{}, [[null, null], [5, null]], [1]],
+ [{"highest_wins": false}, [[0, null], [null, null]], [0]],
+ [{}, [[null, null], [null, null]], null],
+ [{}, [], null],
+ [{"cooperative": true}, [[10, null], [30, null]], null],
+ [{"no_points": true}, [[10, null], [30, null]], null],
+ [{}, [[3, "a"], [9, "b"], [null, "b"], [4, "a"]], [1, 2]]
+]

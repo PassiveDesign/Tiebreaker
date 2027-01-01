@@ -11,6 +11,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly errors: FieldError[] = [],
+    /** What else the server said, such as both sides of a stale change. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -27,6 +29,13 @@ export function setCsrf(token: string): void {
 
 export function onSignedOut(handler: () => void): void {
   signedOut = handler;
+}
+
+const writers: (() => void)[] = [];
+
+/** Told after every write that the server took. */
+export function onWrite(handler: () => void): void {
+  writers.push(handler);
 }
 
 type Json = Record<string, unknown>;
@@ -51,7 +60,8 @@ export function errorFrom(status: number, body: unknown, retryAfter: string | nu
     return new ApiError(status, "invalid", "Some of that is not valid", errors);
   }
   if (isObject(detail) && typeof detail.code === "string") {
-    return new ApiError(status, detail.code, String(detail.message ?? "That did not work"));
+    const { code, message, ...extra } = detail;
+    return new ApiError(status, code as string, String(message ?? "That did not work"), [], extra);
   }
   if (status === 413) return new ApiError(status, "too_large", "That is too big to send");
   return new ApiError(status, "server_error", `The server could not do that (${status})`);
@@ -60,7 +70,12 @@ export function errorFrom(status: number, body: unknown, retryAfter: string | nu
 const noAnswer = () =>
   new ApiError(0, "offline", "Could not reach Tiebreaker. Check your connection.");
 
-async function send<T>(method: string, path: string, json?: unknown): Promise<T> {
+async function send<T>(
+  method: string,
+  path: string,
+  json?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   // Signing in has no session yet: any value will do there.
   if (method !== "GET") headers[HEADER] = csrf || "1";
@@ -72,8 +87,10 @@ async function send<T>(method: string, path: string, json?: unknown): Promise<T>
       headers,
       body: json === undefined ? undefined : JSON.stringify(json),
       credentials: "same-origin",
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw noAnswer();
   }
   if (!response.ok) {
@@ -82,6 +99,7 @@ async function send<T>(method: string, path: string, json?: unknown): Promise<T>
     if (response.status === 401 && error.code === "not_signed_in") signedOut();
     throw error;
   }
+  if (method !== "GET") for (const told of writers) told();
   if (response.status === 204) return undefined as T;
   try {
     return (await response.json()) as T;
@@ -92,8 +110,10 @@ async function send<T>(method: string, path: string, json?: unknown): Promise<T>
 }
 
 export const api = {
-  get: <T>(path: string) => send<T>("GET", path),
+  get: <T>(path: string, signal?: AbortSignal) => send<T>("GET", path, undefined, signal),
   post: <T>(path: string, json: unknown = {}) => send<T>("POST", path, json),
+  put: <T>(path: string, json: unknown) => send<T>("PUT", path, json),
+  patch: <T>(path: string, json: unknown) => send<T>("PATCH", path, json),
   remove: (path: string) => send<void>("DELETE", path),
 };
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, messageOf } from "../api/client";
 import type { Overview } from "../api/types";
 import { ErrorNote } from "../parts/ErrorNote";
+import { dayWords } from "../lib/words";
 import { Heading } from "../parts/Heading";
 
 const FIGURES = [
@@ -12,14 +13,6 @@ const FIGURES = [
   ["players", "Players"],
   ["places", "Places"],
 ] as const;
-
-/** The day as written, never moved into another time zone. */
-export function dayWords(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
-    dateStyle: "long",
-    timeZone: "UTC",
-  });
-}
 
 export function Home() {
   const [overview, setOverview] = useState<Overview | null>(null);

@@ -1,21 +1,31 @@
 import { Fragment, type ReactNode } from "react";
 
 import { EmptyPage } from "./parts/EmptyPage";
-import { Link, useRoute } from "./router";
+import { ToastProvider } from "./parts/Toast";
+import { Link, match, useRoute } from "./router";
 import { Home } from "./screens/Home";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
 import { SessionGate, type Gate } from "./session";
 
-const PAGES = [
-  ["/", "Home"],
-  ["/settings", "Settings"],
-] as const;
+/** Each tab, with the addresses under it. */
+const PAGES: readonly [to: string, label: string, under: readonly string[]][] = [
+  ["/", "Home", []],
+  ["/settings", "Settings", []],
+];
+
+export function tabOf(path: string): string | undefined {
+  return PAGES.find(
+    ([to, , under]) =>
+      path === to || under.some((start) => path === start || path.startsWith(`${start}/`)),
+  )?.[0];
+}
 
 function Links({ path }: { path: string }) {
+  const current = tabOf(path);
   return PAGES.map(([to, label]) => (
-    <Link key={to} to={to} aria-current={path === to ? "page" : undefined}>
+    <Link key={to} to={to} aria-current={current === to ? "page" : undefined}>
       {label}
     </Link>
   ));
@@ -45,9 +55,18 @@ export function Frame({ path, children }: { path?: string; children: ReactNode }
   );
 }
 
+type Screen = (found: Record<string, string>) => ReactNode;
+
+const SCREENS: readonly [string, Screen][] = [
+  ["/", () => <Home />],
+  ["/settings", () => <Settings />],
+];
+
 function screen(path: string): ReactNode {
-  if (path === "/") return <Home />;
-  if (path === "/settings") return <Settings />;
+  for (const [pattern, draw] of SCREENS) {
+    const found = match(pattern, path);
+    if (found) return draw(found);
+  }
   return (
     <EmptyPage title="There is nothing here">
       <Link to="/">Go to the home page</Link>
@@ -88,8 +107,10 @@ function Pages() {
 
 export function App() {
   return (
-    <SessionGate signedOutView={(gate) => <SignedOut gate={gate} />}>
-      <Pages />
-    </SessionGate>
+    <ToastProvider>
+      <SessionGate signedOutView={(gate) => <SignedOut gate={gate} />}>
+        <Pages />
+      </SessionGate>
+    </ToastProvider>
   );
 }

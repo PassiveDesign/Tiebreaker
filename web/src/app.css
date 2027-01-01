@@ -58,3 +58,47 @@ form.block { gap: 14px; }
   .facts-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .facts-list dd { margin-bottom: 8px; }
 }
+
+
+/* Long lists and their rows, from BowerShelf's. */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row-link { display: flex; gap: 12px; align-items: center; height: 72px; overflow: hidden; color: var(--text); text-decoration: none; }
+.row-link:hover { background: var(--hi); }
+.row-text { min-width: 0; flex: 1; }
+.row-text > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.35; }
+.virtual { position: relative; }
+.virtual > li { position: absolute; top: 0; left: 0; right: 0; height: 72px; }
+.placeholder .bar { background: var(--hi); height: 10px; border-radius: 2px; width: 40%; margin: 6px 0; }
+
+/* The message at the foot of the screen. */
+.toast-place:empty { display: none; }
+.toast-place { position: fixed; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; z-index: 20; }
+.toast { pointer-events: auto; display: flex; gap: 14px; align-items: center; margin: 0 var(--pad); background: var(--pane); border: 1px solid var(--line2); border-radius: var(--r-lg); box-shadow: var(--tip-shadow); padding: 8px 14px; overflow-wrap: anywhere; }
+@media (min-width: 700px) {
+  .toast-place { bottom: var(--pad); }
+}
+
+/* Choosing and filling in. */
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; overflow-wrap: anywhere; }
+.choice-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.choice-list button { height: auto; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.field select, .field textarea, .field input:not([type="checkbox"]):not([type="radio"]) { width: 100%; }
+.actions > button { max-width: 100%; height: auto; white-space: normal; }
+dialog { max-width: calc(100vw - 16px); overflow-wrap: anywhere; }
+
+/* Scoring, used one-handed at arm's length. */
+.seat { border: 1px solid var(--line2); border-radius: var(--r-lg); padding: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.seat.chosen { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.seat-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.seat-head > * { min-width: 0; overflow-wrap: anywhere; }
+.total { font-family: var(--mono); font-size: 2rem; line-height: 1.1; overflow-wrap: anywhere; }
+.pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pad button { min-height: 64px; font-size: 1.5rem; padding: 0; overflow-wrap: anywhere; }
+.pad button.wide { grid-column: span 2; font-size: 1.1rem; }
+input.score { font-family: var(--mono); font-size: 1.4rem; width: 100%; min-width: 0; }
+
+/* Figures in tables. */
+.table-box { overflow-x: auto; }
+table.figures-table { border-collapse: collapse; width: 100%; }
+.figures-table th, .figures-table td { border-top: 1px solid var(--line); padding: 6px 8px 6px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }

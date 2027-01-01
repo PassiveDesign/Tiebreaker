@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, errorFrom, messageOf, onSignedOut, setCsrf } from "../src/api/client";
+import { api, ApiError, errorFrom, messageOf, onSignedOut, onWrite, setCsrf } from "../src/api/client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,5 +73,21 @@ describe("client", () => {
     await failure(api.get("/overview"));
     expect(seen).toHaveBeenCalledOnce();
     expect(messageOf(new Error("x"))).toBe("Something went wrong. Try again.");
+  });
+});
+
+
+describe("what else a refusal says", () => {
+  it("is kept, and writes are told of", async () => {
+    const detail = { code: "stale_version", message: "Changed", conflicts: [{ field: "x" }] };
+    expect(errorFrom(409, { detail }, null).extra).toEqual({ conflicts: [{ field: "x" }] });
+    const told = vi.fn();
+    onWrite(told);
+    reply(200, {});
+    await api.get("/overview");
+    expect(told).not.toHaveBeenCalled();
+    await api.put("/plays/1", {});
+    await api.patch("/games/1", {});
+    expect(told).toHaveBeenCalledTimes(2);
   });
 });

@@ -2,9 +2,11 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { passFocus, takeFocus } from "../router";
+import { useToastPlace } from "./Toast";
 
 export function Heading({ children }: { children: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const message = useToastPlace();
   useEffect(() => {
     document.title = `${children} · Tiebreaker`;
   }, [children]);
@@ -17,8 +19,12 @@ export function Heading({ children }: { children: string }) {
     };
   }, []);
   return (
-    <h1 ref={heading} tabIndex={-1}>
-      {children}
-    </h1>
+    <>
+      <h1 ref={heading} tabIndex={-1}>
+        {children}
+      </h1>
+      {/* Right after the heading, so that Tab from there reaches Undo first. */}
+      <div className="toast-place" ref={message} />
+    </>
   );
 }
