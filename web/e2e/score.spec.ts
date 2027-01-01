@@ -55,6 +55,7 @@ test("two people and a guest, then an overruled winner", async ({ page }) => {
   // The guest is added on the spot.
   await page.getByLabel("Add a person", { exact: true }).fill(guest);
   await page.getByRole("button", { name: `Add “${guest}”` }).click();
+  await expect(page.getByRole("button", { name: `Remove ${guest}` })).toBeVisible();
   await page.getByRole("button", { name: "Start scoring" }).click();
   await heading(page, game.name);
 
