@@ -5,6 +5,7 @@ import { useLink } from "../local/link";
 import { useSync } from "../local/sync";
 import { Link } from "../router";
 import { useSession } from "../session";
+import { useUpdate } from "../worker";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
@@ -21,6 +22,7 @@ export function SyncBanner() {
   const { signInAgain } = useSession();
   const { state } = useLink();
   const { progress, refused, syncedAt } = useSync();
+  const update = useUpdate();
 
   let words: ReactNode = null;
   let action: ReactNode = null;
@@ -43,6 +45,13 @@ export function SyncBanner() {
       <Link to="/waiting">
         {refused} {refused === 1 ? "was" : "were"} not accepted
       </Link>
+    );
+  } else if (update) {
+    words = "A new version is ready";
+    action = (
+      <button type="button" onClick={update}>
+        Reload
+      </button>
     );
   }
   if (!words) return null;

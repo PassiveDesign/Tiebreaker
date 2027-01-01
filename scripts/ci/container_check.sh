@@ -96,6 +96,13 @@ headers="$(curl --silent --fail --max-time 10 --output /dev/null --dump-header -
 case "$headers" in *immutable*) ;; *) fail "9 the script is not marked immutable" ;; esac
 pass "9 the web app is served"
 
+worker="$(curl --silent --fail --max-time 10 "$base/sw.js")" || fail "9 no service worker at /sw.js"
+assets="$(printf '%s' "$page" | grep -o '/assets/[^"]*' | sort -u)"
+for asset in $assets; do
+    case "$worker" in *"\"$asset\""*) ;; *) fail "9 the service worker does not store $asset" ;; esac
+done
+pass "9 the service worker stores every file the page names"
+
 # Another site, holding the session cookie and even the right token, changes nothing.
 jar="$(mktemp)"
 reply="$(printf '{"username":"first","password":"%s"}' "$phrase" |
