@@ -11,11 +11,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from tiebreaker import __version__
+from tiebreaker import __version__, export
 from tiebreaker import bin as deleted_plays
 from tiebreaker.api import accounts, health, history, imports, overview, plays, records, sync
 from tiebreaker.api import backups as backups_api
 from tiebreaker.api import bin as bin_api
+from tiebreaker.api import export as export_api
 from tiebreaker.api import statistics as statistics_api
 from tiebreaker.backups import Backups
 from tiebreaker.clock import Clock, SystemClock
@@ -104,6 +105,8 @@ def create_app(
     app.state.clock = clock or SystemClock()
     app.state.background = background
     settings.config_dir.mkdir(parents=True, exist_ok=True)
+    export.clean_up(settings.config_dir)
+    app.state.exports = export.Places()
     database = Database(settings.config_dir / "tiebreaker.db")
     app.state.backups = Backups(
         settings.config_dir, app.state.clock, zone(settings.time_zone), settings.time_zone
@@ -122,6 +125,7 @@ def create_app(
     app.include_router(records.router)
     app.include_router(bin_api.router)
     app.include_router(statistics_api.router)
+    app.include_router(export_api.router)
     app.include_router(overview.router)
     app.include_router(backups_api.router)
 
