@@ -7,6 +7,9 @@ import { Bin } from "./screens/Bin";
 import { EditPlay } from "./screens/EditPlay";
 import { History } from "./screens/History";
 import { Home } from "./screens/Home";
+import { PastPlay } from "./screens/PastPlay";
+import { Play } from "./screens/Play";
+import { Score } from "./screens/Score";
 import { PlayPage } from "./screens/PlayPage";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
@@ -16,6 +19,7 @@ import { SessionGate, type Gate } from "./session";
 /** Each tab, with the addresses under it. */
 const PAGES: readonly [to: string, label: string, under: readonly string[]][] = [
   ["/", "Home", []],
+  ["/play", "Play", ["/past"]],
   ["/history", "History", ["/plays", "/bin"]],
   ["/settings", "Settings", []],
 ];
@@ -64,6 +68,9 @@ type Screen = (found: Record<string, string>) => ReactNode;
 
 const SCREENS: readonly [string, Screen][] = [
   ["/", () => <Home />],
+  ["/play", () => <Play />],
+  ["/play/:id", ({ id }) => <Score id={id!} />],
+  ["/past", () => <PastPlay />],
   ["/history", () => <History />],
   ["/plays/:id", ({ id }) => <PlayPage id={id!} />],
   ["/plays/:id/edit", ({ id }) => <EditPlay id={id!} />],
