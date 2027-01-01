@@ -226,6 +226,69 @@ def make_usual(connection: sqlite3.Connection, sheet_id: str, stamp: str) -> tup
     return before, sheet(connection, sheet_id)
 
 
+def add_version(
+    connection: sqlite3.Connection,
+    sheet_id: str,
+    version_id: str,
+    layout: str,
+    layout_hash: str,
+    stamp: str,
+) -> None:
+    """Another layout of a sheet. The versions before it are never touched."""
+    number = connection.execute(
+        "SELECT MAX(number) FROM sheet_versions WHERE sheet_id = ?", (sheet_id,)
+    ).fetchone()[0]
+    _insert(
+        connection,
+        "sheet_versions",
+        {
+            "id": version_id,
+            "sheet_id": sheet_id,
+            "number": number + 1,
+            "layout": layout,
+            "layout_hash": layout_hash,
+            "created_at": stamp,
+        },
+    )
+
+
+def change_sheet(
+    connection: sqlite3.Connection, sheet_id: str, values: Mapping[str, Any], stamp: str
+) -> tuple[Form, Form]:
+    """Write new values, if any, and a higher version; the form before and after."""
+    before = sheet(connection, sheet_id)
+    _update(
+        connection,
+        "sheets",
+        sheet_id,
+        {**values, "version": before["version"] + 1, "updated_at": stamp},
+    )
+    return before, sheet(connection, sheet_id)
+
+
+def set_usual(connection: sqlite3.Connection, sheet_id: str, stamp: str) -> list[tuple[Form, Form]]:
+    """Make this the usual sheet of its game. The other one gives up the mark first, because a
+    game has one. Each sheet that changed, before and after.
+    """
+    others = connection.execute(
+        "SELECT o.id FROM sheets s JOIN sheets o ON o.game_id = s.game_id AND o.id <> s.id"
+        " WHERE s.id = ? AND o.is_usual = 1 AND o.deleted_at IS NULL",
+        (sheet_id,),
+    ).fetchall()
+    changed = [change_sheet(connection, row[0], {"is_usual": False}, stamp) for row in others]
+    return [*changed, make_usual(connection, sheet_id, stamp)]
+
+
+def sheets_of(connection: sqlite3.Connection, game_id: str) -> list[Form]:
+    """The live sheets of a game, the usual one first."""
+    rows = connection.execute(
+        "SELECT id FROM sheets WHERE game_id = ? AND deleted_at IS NULL"
+        " ORDER BY is_usual DESC, fold(name), id",
+        (game_id,),
+    ).fetchall()
+    return [sheet(connection, row[0]) for row in rows]
+
+
 def find_sheet(
     connection: sqlite3.Connection, game_id: str, layout_hash: str
 ) -> tuple[str, str] | None:

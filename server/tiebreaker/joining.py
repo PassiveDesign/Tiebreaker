@@ -4,13 +4,15 @@ Joining moves everything that names one record to another, in the caller's trans
 record left behind is marked deleted and says where it went. A join cannot be undone.
 """
 
+import json
 import sqlite3
 from datetime import datetime
 from typing import Any
 
-from tiebreaker import store
+from tiebreaker import layout, store
 from tiebreaker.clock import format_time
 from tiebreaker.errors import api_error
+from tiebreaker.ids import canonical_id
 from tiebreaker.recorder import Action, EntityType, record
 
 _BGG = ("bgg_id", "bgg_name", "bgg_year")
@@ -186,6 +188,38 @@ def _move_sheets(writer: Writer, source: store.Form, into_id: str) -> None:
         writer.record("sheet", before, store.sheet(connection, sheet_id))
 
 
+def _rename_in_sheets(writer: Writer, from_id: str, into_id: str) -> None:
+    """A line shown only with the joined-away game is shown with the kept one: in a new version
+    of the sheet, so that the plays keep what they had.
+    """
+    connection = writer.connection
+    latest = connection.execute(
+        "SELECT v.sheet_id, v.layout FROM sheet_versions v JOIN sheets s ON s.id = v.sheet_id"
+        " WHERE s.deleted_at IS NULL AND v.number ="
+        " (SELECT MAX(number) FROM sheet_versions WHERE sheet_id = v.sheet_id)"
+        " ORDER BY v.sheet_id"
+    ).fetchall()
+    for sheet_id, text in latest:
+        found = json.loads(text)
+        named = False
+        for section in found["sections"]:
+            for row in section["rows"]:
+                games = row.get("show_with_games", [])
+                if from_id in games:
+                    named = True
+                    row["show_with_games"] = list(
+                        dict.fromkeys(into_id if game == from_id else game for game in games)
+                    )
+        if not named:
+            continue
+        before = store.sheet(connection, sheet_id)
+        store.add_version(
+            connection, sheet_id, canonical_id(None), *layout.text_of(found), writer.stamp
+        )
+        after = store.change_sheet(connection, sheet_id, {}, writer.stamp)[1]
+        writer.record("sheet", before, after)
+
+
 def _raise_links(
     connection: sqlite3.Connection, kind: str, entity_id: str, old: int, new: int
 ) -> None:
@@ -241,6 +275,7 @@ def join(
     leaving: dict[str, Any] = {"merged_into": into_id, "deleted_at": writer.stamp}
     if kind == "game":
         _move_sheets(writer, source, into_id)
+        _rename_in_sheets(writer, from_id, into_id)
         if target["bgg_id"] is None and source["bgg_id"] is not None:
             values = {name: source[name] for name in _BGG}
     if kind == "player" and source["user_id"] is not None:

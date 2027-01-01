@@ -36,6 +36,9 @@ def row_counts(app: FastAPI) -> list[int]:
                 "games",
                 "players",
                 "places",
+                "sheets",
+                "sheet_versions",
+                "duplicates",
             )
         ]
 
@@ -66,6 +69,8 @@ def test_every_change_from_elsewhere_is_blocked(app: FastAPI, raw_client: TestCl
         ("delete", "/api/v1/plays/{play_id}"),
         ("post", "/api/v1/bin/{play_id}/restore"),
         ("post", "/api/v1/backups"),
+        ("post", "/api/v1/sheets"),
+        ("patch", "/api/v1/sheets/{sheet_id}"),
     ):
         assert new in operations
     before = row_counts(app)
