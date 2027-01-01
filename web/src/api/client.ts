@@ -145,6 +145,18 @@ async function send<T>(method: string, path: string, options: Options = {}): Pro
   }
 }
 
+/** The copy on this phone, as far as reading goes. */
+export interface Local {
+  /** Whether this path can be answered from a copy. */
+  handles(path: string): boolean;
+  /** Whether there is a complete copy. */
+  ready(): Promise<boolean>;
+  /** The answer, or undefined when only the server can give one. */
+  read(path: string): Promise<unknown>;
+  /** Whether something waiting to upload changes this answer. */
+  waits(path: string): Promise<boolean>;
+}
+
 export const api = {
   /** Always the server. */
   fetch: <T>(path: string, options: Options = {}) => send<T>("GET", path, options),

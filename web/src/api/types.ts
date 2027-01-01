@@ -54,6 +54,8 @@ export interface HistoryItem {
   expansions: string[];
   has_notes: boolean;
   players: HistorySeat[];
+  /** Only on this phone so far. */
+  waiting?: boolean;
 }
 
 export interface Seat {

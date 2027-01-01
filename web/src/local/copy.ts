@@ -1,8 +1,13 @@
 // The one database of this phone, and who its copy is for.
-import { forgetCopy, meta, open, setMeta, type Account, type Db } from "./db";
+import type { Local } from "../api/client";
+import { answer, HANDLED } from "./answers";
+import { currentRecords, forgetCopy, meta, open, setMeta, type Account, type Db } from "./db";
+import { queued } from "./queue";
+import { snapshot, type Snapshot } from "./snapshot";
 
 let opened: Promise<Db | null> | undefined;
 let held = false;
+let kept: { key: string; snapshot: Snapshot } | undefined;
 
 export const database = (): Promise<Db | null> =>
   (opened ??= open("tiebreaker", () => {
@@ -37,11 +42,41 @@ export async function forget(): Promise<void> {
   const db = await database();
   if (db) await forgetCopy(db);
   held = false;
+  kept = undefined;
 }
+
+/** The copy with the queue over it, built again only when either changed. */
+export async function current(): Promise<Snapshot | undefined> {
+  const db = await database();
+  const state = db && (await meta(db, "current"));
+  if (!db || !state) return undefined;
+  const queue = await queued(db);
+  const key = JSON.stringify([state.generation, state.cursor, queue]);
+  if (kept?.key !== key) {
+    const records = await currentRecords(db);
+    if (!records) return undefined;
+    kept = { key, snapshot: snapshot(records, queue) };
+  }
+  return kept.snapshot;
+}
+
+export const local: Local = {
+  handles: (path) => HANDLED.test(path),
+  ready: async () => !!(await heldAccount()),
+  async read(path) {
+    const account = await heldAccount();
+    const copy = account && (await current());
+    return copy ? answer(path, copy, account) : undefined;
+  },
+  async waits() {
+    return false;
+  },
+};
 
 /** For tests: close the database so that the next call opens it anew. */
 export async function closeCopy(): Promise<void> {
   (await opened)?.close();
   opened = undefined;
   held = false;
+  kept = undefined;
 }
