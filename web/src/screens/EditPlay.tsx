@@ -28,7 +28,8 @@ function Editing({
   const { stale, busy, problem, save, dismiss } = useSave([]);
 
   const send = async (version: number) => {
-    await api.put(`/plays/${id}`, correctionBody(version, draft));
+    const game = records.games.find((item) => item.id === draft.game_id);
+    await api.put(`/plays/${id}`, correctionBody(version, draft, game));
     navigate(`/plays/${id}`, { replace: true });
   };
 

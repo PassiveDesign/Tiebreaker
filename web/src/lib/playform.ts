@@ -107,9 +107,20 @@ export function suggested(draft: PlayDraft, game: Rule): number[] | null {
   return suggestWinners(game, seats);
 }
 
+/**
+ * A co-operative game: each seat follows the one result shown. The marks already recorded stay
+ * as they are while they still say that result, so that a mixed imported play is not rewritten.
+ */
+function sharedResult(draft: PlayDraft): boolean[] {
+  const won = draft.together === true;
+  const recorded = draft.seats.filter((seat) => seat.seat_id !== null);
+  const stands = recorded.some((seat) => seat.winner) === won;
+  return draft.seats.map((seat) => (stands && seat.seat_id !== null ? seat.winner : won));
+}
+
 /** The winners as ticked: those chosen, or else those suggested. */
 export function ticked(draft: PlayDraft, game: Rule): boolean[] {
-  if (game.cooperative && !draft.chosen) return draft.seats.map(() => draft.together === true);
+  if (game.cooperative) return sharedResult(draft);
   if (draft.chosen) return draft.seats.map((seat) => seat.winner);
   const found = suggested(draft, game) ?? [];
   return draft.seats.map((_, position) => found.includes(position));
@@ -145,7 +156,7 @@ export function missing(draft: PlayDraft, game: Rule | undefined, fresh: boolean
   if (draft.duration.trim() && !/^[1-9][0-9]{0,5}$/.test(draft.duration.trim())) {
     return "Give the time taken in whole minutes";
   }
-  if (fresh && game?.cooperative && !draft.chosen) return "Say whether everybody won";
+  if (fresh && game?.cooperative && (!draft.chosen || draft.together === null)) return "Say whether everybody won";
   return "";
 }
 
@@ -182,15 +193,16 @@ export function newBody(id: string, draft: PlayDraft, game: Rule) {
 }
 
 /** For `PUT /plays/{id}`. */
-export function correctionBody(version: number, draft: PlayDraft) {
+export function correctionBody(version: number, draft: PlayDraft, game: Rule = {}) {
+  const shown = ticked(draft, game);
   return {
     version,
     ...shared(draft),
     ignored: draft.ignored,
-    players: draft.seats.map((seat) => ({
+    players: draft.seats.map((seat, position) => ({
       seat_id: seat.seat_id,
       ...seatBody(seat),
-      winner: seat.winner,
+      winner: shown[position]!,
     })),
   };
 }

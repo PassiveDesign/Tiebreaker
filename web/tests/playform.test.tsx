@@ -93,4 +93,50 @@ describe("play form", () => {
     ]);
     expect(body.winner_note).toBe("more coins");
   });
+
+  const won = (body: { players: object[] }) =>
+    body.players.map((seat) => "winner" in seat && seat.winner);
+  /** A recorded co-operative play, with these marks. */
+  const recorded = (...marks: boolean[]): PlayDraft => ({
+    ...two("g2"),
+    together: marks.some(Boolean),
+    chosen: true,
+    seats: marks.map((winner, at) => ({
+      ...newSeat(`p${at + 1}`, ["One", "Two"][at]!),
+      seat_id: `s${at + 1}`,
+      winner,
+    })),
+  });
+  const add = async (name: string) => {
+    await act(async () =>
+      page.box.querySelector<HTMLInputElement>('[aria-label="Add a person"]')?.focus(),
+    );
+    await press(name);
+  };
+
+  it("counts somebody added to a won co-operative play as a winner", async () => {
+    const first = recorded(true);
+    await page.draw(createElement(Held, { first, fresh: false, save: () => {} }));
+    await add("Two");
+    expect(won(correctionBody(1, now, records.games[1]!))).toEqual([true, true]);
+  });
+
+  it("counts somebody added after Everybody won, in a past play", async () => {
+    const first = { ...two("g2"), seats: [newSeat("p1", "One")] };
+    await page.draw(createElement(Held, { first, fresh: true, save: () => {} }));
+    await press("Everybody won");
+    await add("Two");
+    expect(won(newBody("id", now, records.games[1]!))).toEqual([true, true]);
+  });
+
+  it("leaves a mixed co-operative play as recorded until the result changes", async () => {
+    const first = recorded(true, false);
+    await page.draw(createElement(Held, { first, fresh: false, save: () => {} }));
+    expect(won(correctionBody(1, now, records.games[1]!))).toEqual([true, false]);
+    // Without its only winner it would say lost, while the form says won.
+    await press("Remove One");
+    expect(won(correctionBody(1, now, records.games[1]!))).toEqual([true]);
+    await press("Everybody lost");
+    expect(won(correctionBody(1, now, records.games[1]!))).toEqual([false]);
+  });
 });

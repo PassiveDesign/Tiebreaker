@@ -77,9 +77,16 @@ export function PlayForm({
         records={records}
         reload={reload}
         value={draft.game_id}
-        onChoose={(chosen) =>
-          set({ game_id: chosen.id, expansions: draft.expansions.filter((id) => id !== chosen.id) })
-        }
+        onChoose={(chosen) => {
+          const next = {
+            ...draft,
+            game_id: chosen.id,
+            expansions: draft.expansions.filter((id) => id !== chosen.id),
+          };
+          // Ticks for a competitive game become the one result, which the person then sees.
+          const becomesShared = !fresh && chosen.cooperative && !game?.cooperative;
+          onChange(becomesShared ? everybody(next, winners.some(Boolean)) : next);
+        }}
       />
       {text("Day", draft.played_on, (played_on) => set({ played_on }), "date")}
       <ExpansionChoice
