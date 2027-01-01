@@ -3,7 +3,11 @@ import { Fragment, type ReactNode } from "react";
 import { EmptyPage } from "./parts/EmptyPage";
 import { ToastProvider } from "./parts/Toast";
 import { Link, match, useRoute } from "./router";
+import { Bin } from "./screens/Bin";
+import { EditPlay } from "./screens/EditPlay";
+import { History } from "./screens/History";
 import { Home } from "./screens/Home";
+import { PlayPage } from "./screens/PlayPage";
 import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
@@ -12,6 +16,7 @@ import { SessionGate, type Gate } from "./session";
 /** Each tab, with the addresses under it. */
 const PAGES: readonly [to: string, label: string, under: readonly string[]][] = [
   ["/", "Home", []],
+  ["/history", "History", ["/plays", "/bin"]],
   ["/settings", "Settings", []],
 ];
 
@@ -59,6 +64,10 @@ type Screen = (found: Record<string, string>) => ReactNode;
 
 const SCREENS: readonly [string, Screen][] = [
   ["/", () => <Home />],
+  ["/history", () => <History />],
+  ["/plays/:id", ({ id }) => <PlayPage id={id!} />],
+  ["/plays/:id/edit", ({ id }) => <EditPlay id={id!} />],
+  ["/bin", () => <Bin />],
   ["/settings", () => <Settings />],
 ];
 

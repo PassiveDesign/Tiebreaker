@@ -1,0 +1,88 @@
+// Correct a play, from the version it was opened at.
+import { useState } from "react";
+
+import { api } from "../api/client";
+import { useLoad } from "../api/load";
+import type { PlayReply, Records } from "../api/types";
+import { PlayForm } from "../forms/PlayForm";
+import { useSave } from "../forms/useSave";
+import { correctionBody, draftOf } from "../lib/playform";
+import { EmptyPage } from "../parts/EmptyPage";
+import { Heading } from "../parts/Heading";
+import { StaleDialog } from "../parts/StaleDialog";
+import { Link, navigate } from "../router";
+
+function Editing({
+  opened,
+  records,
+  reload,
+}: {
+  opened: PlayReply;
+  records: Records;
+  reload: () => void;
+}) {
+  const { id } = opened.play;
+  // What was typed is kept until the person chooses, whatever the server holds.
+  const [base, setBase] = useState(opened);
+  const [draft, setDraft] = useState(() => draftOf(opened));
+  const { stale, busy, problem, save, dismiss } = useSave([]);
+
+  const send = async (version: number) => {
+    await api.put(`/plays/${id}`, correctionBody(version, draft));
+    navigate(`/plays/${id}`, { replace: true });
+  };
+
+  return (
+    <>
+      <PlayForm
+        draft={draft}
+        onChange={setDraft}
+        records={records}
+        reload={reload}
+        fresh={false}
+        busy={busy}
+        problem={problem}
+        action="Save"
+        onSave={() => void save(base.play.version, send)}
+      >
+        <Link to={`/plays/${id}`}>Cancel</Link>
+      </PlayForm>
+      {stale ? (
+        <StaleDialog
+          stale={stale}
+          records={records}
+          onKeep={() => {
+            setBase(stale.current);
+            setDraft(draftOf(stale.current));
+            dismiss();
+          }}
+          onClose={dismiss}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function EditPlay({ id }: { id: string }) {
+  const play = useLoad<PlayReply>(`/plays/${id}`);
+  const records = useLoad<Records>("/records");
+  const failed = play.error ?? records.error;
+  if (failed) {
+    return (
+      <EmptyPage title="Correct a play">
+        <p>{failed.message}</p>
+        <Link to="/history">Go to the history</Link>
+      </EmptyPage>
+    );
+  }
+  return (
+    <div className="page">
+      <Heading>Correct a play</Heading>
+      {play.data && records.data ? (
+        <Editing opened={play.data} records={records.data} reload={records.reload} />
+      ) : (
+        <p>Loading…</p>
+      )}
+    </div>
+  );
+}
