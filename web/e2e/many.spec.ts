@@ -234,10 +234,5 @@ test("the statistics answer within 300 ms", async ({ page }, info) => {
   }
   const statistics = replies.filter(([path]) => path.startsWith("/api/v1/statistics"));
   expect(statistics.length).toBeGreaterThanOrEqual(20);
-  // Every reply a statistics page asks for; those of Home are only printed.
-  for (const [path, ms] of replies) {
-    if (/^\/api\/v1\/(statistics|records)/.test(path)) {
-      expect.soft(ms, path).toBeLessThanOrEqual(ANSWER_MS);
-    }
-  }
+  for (const [path, ms] of replies) expect.soft(ms, path).toBeLessThanOrEqual(ANSWER_MS);
 });
