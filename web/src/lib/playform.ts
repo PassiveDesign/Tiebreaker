@@ -191,6 +191,17 @@ export function forGame(draft: PlayDraft, game_id: string): PlayDraft {
   };
 }
 
+/** The draft on another sheet, or none: cells and repeats belong to the layout they were typed on. */
+export function forSheet(draft: PlayDraft, sheet: DraftSheet | null): PlayDraft {
+  if (draft.sheet?.version_id === sheet?.version_id) return { ...draft, sheet };
+  const { repeats: _, ...rest } = draft;
+  return {
+    ...rest,
+    sheet,
+    seats: draft.seats.map(({ cells: __, stored: ___, ...seat }) => seat),
+  };
+}
+
 /** When a recorded score is not what its cells add up to, both, in words. */
 export function recorded(draft: PlayDraft, seat: SeatDraft): string {
   if (!draft.sheet || !seat.stored || changedCells(seat)) return "";

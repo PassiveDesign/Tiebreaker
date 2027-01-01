@@ -5,6 +5,7 @@ import type { Records } from "../api/types";
 import {
   everybody,
   forGame,
+  forSheet,
   recorded,
   scoreOf,
   missing,
@@ -97,7 +98,7 @@ export function PlayForm({
           game={draft.game_id}
           value={draft.sheet}
           prefer={draft.prefer_sheet}
-          onChange={(sheet) => set({ sheet })}
+          onChange={(sheet) => onChange(forSheet(draft, sheet))}
         />
       ) : null}
       {text("Day", draft.played_on, (played_on) => set({ played_on }), "date")}
