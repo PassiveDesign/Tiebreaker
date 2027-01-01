@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useLoad } from "../api/load";
 import type { Sheet } from "../api/types";
 import type { DraftSheet } from "../lib/playform";
+import { Link } from "../router";
 
 export function asDraft(sheet: Sheet): DraftSheet {
   const latest = sheet.versions.reduce((a, b) => (b.number > a.number ? b : a));
@@ -30,7 +31,12 @@ function Choosing({ game, value, prefer, onChange }: Props & { game: string }) {
     onChange(wanted ? asDraft(wanted) : null);
   }, [value, answered]);
 
-  if (!sheets.length && !value) return null;
+  const manage = (
+    <p>
+      <Link to={`/games/${game}/sheets`}>Score sheets of this game</Link>
+    </p>
+  );
+  if (!sheets.length && !value) return manage;
   const known = sheets.some((sheet) => sheet.id === value?.sheet_id);
   return (
     <fieldset className="block">
@@ -57,6 +63,7 @@ function Choosing({ game, value, prefer, onChange }: Props & { game: string }) {
         <input type="radio" name="sheet" checked={value === null} onChange={() => onChange(null)} />
         Plain total
       </label>
+      {manage}
     </fieldset>
   );
 }

@@ -6,6 +6,7 @@ import { ToastProvider } from "./parts/Toast";
 import { Link, match, useRoute } from "./router";
 import { Bin } from "./screens/Bin";
 import { EditPlay } from "./screens/EditPlay";
+import { EditSheet } from "./screens/EditSheet";
 import { GameStatistics } from "./screens/GameStatistics";
 import { HeadToHead } from "./screens/HeadToHead";
 import { History } from "./screens/History";
@@ -19,6 +20,7 @@ import { Score } from "./screens/Score";
 import { Statistics } from "./screens/Statistics";
 import { PlayPage } from "./screens/PlayPage";
 import { Settings } from "./screens/Settings";
+import { Sheets } from "./screens/Sheets";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
 import { Waiting } from "./screens/Waiting";
@@ -30,7 +32,7 @@ const PAGES: readonly [to: string, label: string, under: readonly string[]][] = 
   ["/play", "Play", ["/past"]],
   ["/history", "History", ["/plays", "/bin"]],
   ["/statistics", "Statistics", ["/statistics"]],
-  ["/settings", "Settings", ["/import", "/records", "/waiting"]],
+  ["/settings", "Settings", ["/import", "/records", "/waiting", "/games", "/sheets"]],
 ];
 
 export function tabOf(path: string): string | undefined {
@@ -103,6 +105,9 @@ const SCREENS: readonly [string, Screen][] = [
   ["/import", () => <Import />],
   ["/records", () => <Records />],
   ["/waiting", () => <Waiting />],
+  ["/games/:id/sheets", ({ id }) => <Sheets game={id!} />],
+  ["/sheets/new", () => <EditSheet id={null} />],
+  ["/sheets/:id/edit", ({ id }) => <EditSheet id={id!} />],
 ];
 
 function screen(path: string): ReactNode {

@@ -10,6 +10,7 @@ import { Dialog } from "../parts/Dialog";
 import { ErrorNote } from "../parts/ErrorNote";
 import { Heading } from "../parts/Heading";
 import { NeedsConnection, ServerButton } from "../parts/ServerButton";
+import { Link } from "../router";
 import { useSession } from "../session";
 
 type Table = "games" | "players" | "places";
@@ -273,6 +274,11 @@ export function Records() {
                   <ServerButton onClick={() => setOpen({ what: "join", table, id: item.id })}>
                     Join<span className="visually-hidden"> {item.name}</span>
                   </ServerButton>
+                  {table === "games" ? (
+                    <Link to={`/games/${item.id}/sheets`}>
+                      Sheets<span className="visually-hidden"> of {item.name}</span>
+                    </Link>
+                  ) : null}
                 </span>
               </li>
             ))}
