@@ -1,7 +1,7 @@
-# API, version 0.1.0
+# API, version 0.2.0
 
 JSON over HTTP under `/api/v1`. The OpenAPI description is at `/api/openapi.json`.
-`GET /api/health` needs no sign-in and returns `{"status": "ok", "version": "0.1.0"}`.
+`GET /api/health` needs no sign-in and returns `{"status": "ok", "version": "0.2.0"}`.
 
 ## Accounts and sessions
 
@@ -54,6 +54,9 @@ See [IMPORT.md](IMPORT.md).
 | `POST /api/v1/imports` | `text`, `digest`, `logins: {user_id: player uuid}`, `changes: [{kind, uuid}]` | 201 `{import_id, added, changed}`, or 200 with `import_id: null` when there was nothing to do |
 | `GET /api/v1/imports` | | Earlier imports: when, who, counts |
 
+Each entry of `changed` has `label` and `shown: [{field, old, new}]`, the difference in words with
+names instead of ids. Each entry of `odd` has `label`.
+
 `text` is at most 16,777,216 characters. A file that cannot be imported is 422 `not_bgstats`,
 `repeated_uuid` or `repeated_id`. 409 `preview_changed`: nothing was written; preview again. 422
 `bad_selection` names a change that was not offered; 422 `bad_login` a pairing that cannot be made,
@@ -63,16 +66,65 @@ such as a nameless player or one already paired with somebody else.
 
 | Request | Body | Result |
 |---|---|---|
-| `GET /api/v1/plays?limit=50&before=` | | `{plays, next}`, newest day first and, within a day, latest entry first. `limit` is 1 to 200; pass `next` as `before` |
+| `GET /api/v1/history?offset=&limit=&q=&game_id=&player_id=&place_id=&year=&expansion_id=` | | A page of plays with names in place of ids, and the total. Newest first. `q` searches names and notes |
+| `GET /api/v1/plays?limit=50&before=` | | `{plays, next}`, newest day first and, within a day, latest entry first. `limit` is 1 to 200; pass `next` as `before`. A bad one is 422 `bad_cursor` |
 | `POST /api/v1/plays` | `id?`, `game_id`, `place_id?`, `played_on`, `duration_minutes?`, `comments?`, `expansions?`, `winner_note?`, `players` | 201 `{play, suggested}` |
+| `GET /api/v1/plays/{id}` | | `{play, names}`, also for one in the bin |
+| `PUT /api/v1/plays/{id}` | `version` and the whole play, each of `players` with `seat_id` (`null` for a new one) | `{play}`. Nothing different: 200 and no new version |
+| `DELETE /api/v1/plays/{id}?version=` | | 204, into the bin |
+| `GET /api/v1/bin` | | `{items: [{id, game, played_on, deleted_at, expires_at}]}` |
+| `POST /api/v1/bin/{id}/restore` | | `{play}` |
 | `GET /api/v1/overview` | | `{plays, games, players, places, last_played_on, version}` |
 
-Each of `players` is `{player_id, score_text?, winner?, team?, role?, start_player?, new_to_game?}`.
-A score is text: a number or a sum such as `23+24-8`. If **no** player has the key `winner`, the
-winners suggested from the scores and the game's rule are used, and nobody wins when there is no
-suggestion. If any has it, your choice stands, several winners included. `suggested` lists
-positions in `players`, or is `null`. Make `id` yourself to send a play safely twice: a known one
-returns the stored play with 200.
+Each of `players` in a new play is
+`{player_id, score_text?, winner?, team?, role?, start_player?, new_to_game?}`. A score is text: a
+number or a sum such as `23+24-8`. If **no** player has the key `winner`, the winners suggested from
+the scores and the game's rule are used, and nobody wins when there is no suggestion. If any has it,
+your choice stands, several winners included. `suggested` lists positions in `players`, or is `null`.
+Make `id` yourself to send a play safely twice: a known one returns the stored play with 200, and one
+that has been purged from the bin is 410 `gone`. The same named person twice is 422 `repeated_player`.
+
+**A stale change.** `version` is the one you read. If someone changed the play since, the answer is 409
+`stale_version` with what is stored now and, for each field that differs, both values. Nothing is
+written.
+
+A deleted play stays in the bin for 30 days. After that it is removed, and importing the same file
+again still does not bring it back.
+
+## Games, players and places
+
+`{kind}` is `games`, `players` or `places`.
+
+| Request | Body | Result |
+|---|---|---|
+| `GET /api/v1/records` | | All three, each with its number of plays and latest day, and the years that have plays |
+| `POST /api/v1/{kind}` | `id?`, `name`; games also `cooperative`, `highest_wins`, `no_points`, `is_expansion`; players `user_id?` | 201, the record |
+| `PATCH /api/v1/{kind}/{id}` | `version`, and what changes | 409 `stale_version` or `login_taken`; 422 `nameless` |
+| `GET /api/v1/{kind}/{id}/join?into=` | | What joining would do, and `can_join` |
+| `POST /api/v1/{kind}/{id}/join` | `into`, `version`, `into_version` | `{record, plays}`. 409 `same_play` or `two_logins`; 422 `nameless` |
+
+A join cannot be undone.
+
+## Statistics
+
+`year` (four digits) and `place_id` narrow each of these. The rules are in
+[STATISTICS.md](STATISTICS.md).
+
+| Request | Result |
+|---|---|
+| `GET /api/v1/statistics` | `{plays, games, people}` |
+| `GET /api/v1/statistics/games/{id}` | Times played, last played, best, average, and each person |
+| `GET /api/v1/statistics/people/{id}` | Plays, wins, win rate and the games played |
+| `GET /api/v1/statistics/head-to-head?a=&b=&game_id=` | Who won when both played, and `co_operative_left_out` |
+
+## Export and backups
+
+| Request | Result |
+|---|---|
+| `GET /api/v1/export/everything.json` | Every record, without passwords and sessions, as a download |
+| `GET /api/v1/export/plays.csv` | One row for each person in each play, as a download |
+| `GET /api/v1/backups` | How the backups stand |
+| `POST /api/v1/backups` | 202, starts one. See [BACKUP.md](BACKUP.md) |
 
 ## The sync feed
 

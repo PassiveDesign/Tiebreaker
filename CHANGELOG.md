@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+The web app.
+
+- History with search and filters, one play in full, correcting it, and a bin that keeps deleted
+  plays for 30 days. A change made from an old copy is refused and shows both values.
+- Scoring a game at the table: a number pad that adds sums, totals and the lead, a timer, and a
+  suggested winner you can overrule. Recording a past play.
+- Statistics for games and people, and head-to-head, with their definitions.
+- The import, with its preview, on screen. Renaming and joining games, players and places.
+- A nightly backup into `/config/backups`, 14 kept, and a restore command. Export of everything as
+  JSON and of the plays as CSV.
+
+The first start upgrades the database, after making a backup. 0.1.0 cannot open it afterwards.
+
 ## 0.1.0
 
 The foundation and the import.

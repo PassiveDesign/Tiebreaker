@@ -7,8 +7,9 @@ one `.json` file. It holds people's names and your email address, so keep it som
 
 ## Preview, then choose
 
-In 0.1.0 the import is done over the API ([API.md](API.md)); its screens follow in 0.2.0. It has
-two steps.
+In the app: **Settings → Import from BG Stats**. Choose the file, read the preview, say who is who,
+tick the changes you want, and press **Import**. The same can be done over the API
+([API.md](API.md)). It has two steps.
 
 1. **The preview** changes nothing. It says what is new, already here, changed, or deleted here,
    and lists what is worth a look.
@@ -18,6 +19,11 @@ two steps.
 
 Objects are matched by BG Stats's own identifiers, so the same file twice adds nothing, and a later
 file adds only what is new. A change in the file is offered, never made by itself.
+
+**Joined records.** If you joined two games, players or places here, a later file's plays for either
+one go to the record you kept, and the other one's name in the file is not offered as a change.
+
+**Score sheets.** A sheet that was only re-formatted, with the same cells and values, is no change.
 
 **An import never deletes.** Something missing from a later file stays. Things BG Stats records as
 deleted are only counted. Something you deleted here is not brought back.

@@ -7,7 +7,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/PassiveDesign/Tiebreaker/issues</Support>
   <Project>https://github.com/PassiveDesign/Tiebreaker</Project>
-  <Overview>A self-hosted board game scorer and play tracker for one household. Set /config to a direct disk path such as /mnt/cache/appdata/tiebreaker: /mnt/user is a FUSE mount, which is unsafe for the SQLite database. This version makes no backups of its own: stop the container and copy /config. Use HTTPS; see docs/HTTPS.md.</Overview>
+  <Overview>A self-hosted board game scorer and play tracker for one household. Set /config to a direct disk path such as /mnt/cache/appdata/tiebreaker: /mnt/user is a FUSE mount, which is unsafe for the SQLite database. Backups are made every night into /config/backups, 14 kept; copy them to another disk, see docs/BACKUP.md. Use HTTPS; see docs/HTTPS.md.</Overview>
   <Category>HomeAutomation: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:8486]/</WebUI>
   <Icon>https://raw.githubusercontent.com/PassiveDesign/Tiebreaker/main/web/public/icons/icon-512.png</Icon>
