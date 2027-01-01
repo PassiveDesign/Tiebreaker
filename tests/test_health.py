@@ -1,3 +1,4 @@
+import json
 import tomllib
 from pathlib import Path
 
@@ -18,6 +19,11 @@ def test_health_returns_version(client: TestClient) -> None:
 def test_version_matches_pyproject() -> None:
     pyproject = Path(__file__).parents[1] / "pyproject.toml"
     assert tomllib.loads(pyproject.read_text("utf-8"))["project"]["version"] == __version__
+
+
+def test_version_matches_the_web_app() -> None:
+    package = Path(__file__).parents[1] / "web" / "package.json"
+    assert json.loads(package.read_text("utf-8"))["version"] == __version__
 
 
 def test_openapi_and_no_docs_page(client: TestClient) -> None:

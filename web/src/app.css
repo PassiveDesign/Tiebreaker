@@ -1,0 +1,60 @@
+/* App styles, from BowerShelf's. Colours come only from the kit's tokens. */
+#root { display: contents; }
+body { height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+main { position: relative; overscroll-behavior: contain; }
+
+.top { position: relative; flex-wrap: nowrap; height: 48px; padding-top: 0; padding-bottom: 0; }
+.top-links { display: flex; gap: 2px; }
+.top-links a, .bottom-tabs a { color: var(--muted); text-decoration: none; border-radius: var(--r); }
+.top-links a { padding: 5px 11px; font-size: var(--fs-s); }
+.top-links a[aria-current="page"] { background: var(--hi); color: var(--text); font-weight: 500; }
+.bottom-tabs {
+  display: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  background: var(--pane);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-tabs a { min-height: 52px; display: grid; place-items: center; font-size: var(--fs-xs); }
+.bottom-tabs a[aria-current="page"] { color: var(--accent); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); }
+
+a { color: var(--accent); }
+.page { max-width: 880px; margin: 0 auto; padding: var(--pad); display: grid; gap: 16px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.page h1 { font-size: 22px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+/* A heading is focused for screen readers and is not a control. */
+.page h1:focus { outline: 0; }
+.sign-in { max-width: 420px; }
+
+/* Input types the kit does not style. */
+input[type="password"] {
+  border: 1px solid var(--line2); border-radius: var(--r); padding: 6px 9px;
+  background: var(--bg); width: 100%; color: var(--text);
+}
+.field select { width: 100%; }
+.field small.field-error { color: var(--bad); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: start; }
+
+.block { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+form.block { gap: 14px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list > li { border-top: 1px solid var(--line); }
+.check-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 0; overflow-wrap: anywhere; }
+.facts-list { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.facts-list dt { color: var(--faint); }
+.facts-list dd { margin: 0; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+
+/* The few figures of the front page. In rem, so that with large text the columns fall to one. */
+.figures { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); margin: 0; }
+.figures > div { border: 1px solid var(--line2); border-radius: var(--r-lg); padding: 12px; min-width: 0; }
+.figures dt { color: var(--muted); font-size: var(--fs-s); }
+.figures dd { margin: 0; font-family: var(--mono); font-size: 2rem; overflow-wrap: anywhere; }
+
+@media (max-width: 699px) {
+  .top-links { display: none; }
+  .bottom-tabs { display: grid; }
+  button, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+  .facts-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .facts-list dd { margin-bottom: 8px; }
+}
