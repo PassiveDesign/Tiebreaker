@@ -15,6 +15,7 @@ from tiebreaker import __version__, export
 from tiebreaker import bin as deleted_plays
 from tiebreaker.api import (
     accounts,
+    additions,
     duplicates,
     health,
     history,
@@ -136,6 +137,7 @@ def create_app(
     app.include_router(records.router)
     app.include_router(sheets.router)
     app.include_router(duplicates.router)
+    app.include_router(additions.router)
     app.include_router(bin_api.router)
     app.include_router(statistics_api.router)
     app.include_router(export_api.router)

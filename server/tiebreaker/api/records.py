@@ -93,6 +93,10 @@ class NewPlayer(New):
     user_id: _Id | None = None
 
 
+class NewPlace(New):
+    pass
+
+
 class Renamed(Body):
     version: int
     name: _Name | None = None
@@ -125,14 +129,14 @@ def _login(connection: sqlite3.Connection, user_id: str, player_id: str) -> None
         raise api_error(409, "login_taken", "That login already has a player")
 
 
-def _add(kind: EntityType, body: New, writer: joining.Writer, response: Response) -> dict[str, Any]:
+def add_record(kind: EntityType, body: New, writer: joining.Writer) -> tuple[bool, dict[str, Any]]:
+    """Store a new record: whether it was added, and the record."""
     connection = writer.connection
     entity_id = canonical_id(body.id)
     table = store.TABLES[kind]
     # The id may be made on a phone, so sending it twice adds once.
     if connection.execute(f"SELECT 1 FROM {table} WHERE id = ?", (entity_id,)).fetchone():  # noqa: S608
-        response.status_code = 200
-        return store.get(connection, kind, entity_id)
+        return False, store.get(connection, kind, entity_id)
     values = body.model_dump(exclude={"id"})
     if kind == "game":
         values["is_base_game"] = not values["is_expansion"]
@@ -140,7 +144,7 @@ def _add(kind: EntityType, body: New, writer: joining.Writer, response: Response
         _login(connection, values["user_id"], entity_id)
     after = store.add(connection, kind, entity_id, values, writer.stamp)
     writer.record(kind, None, after, "create")
-    return after
+    return True, after
 
 
 def _edit(
@@ -180,7 +184,10 @@ def _register(table: str, new: type[New], changed: type[Renamed]) -> None:
     ) -> dict[str, Any]:
         with database.write() as connection:
             writer = joining.Writer(connection, user.id, clock.now())
-            return _add(kind, body, writer, response)
+            added, found = add_record(kind, body, writer)
+        if not added:
+            response.status_code = 200
+        return found
 
     def edit(
         entity_id: str,
@@ -221,4 +228,4 @@ def _register(table: str, new: type[New], changed: type[Renamed]) -> None:
 
 _register("games", NewGame, ChangedGame)
 _register("players", NewPlayer, ChangedPlayer)
-_register("places", New, Renamed)
+_register("places", NewPlace, Renamed)
