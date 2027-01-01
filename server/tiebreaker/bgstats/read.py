@@ -159,6 +159,7 @@ class Export:
     odd: tuple[Odd, ...]
     left_out: Mapping[str, int]  # tags, groups, challenges
     deleted_objects: tuple[tuple[str, str], ...]  # (type, uuid)
+    text_digest: str  # of the whole file
 
     def unusable(self) -> dict[str, int]:
         """How many objects of each kind cannot be imported."""
@@ -481,6 +482,7 @@ def read(text: str) -> Export:
     info = info if isinstance(info, dict) else {}
     about = _Reader(info, "play", None, [])
     return Export(
+        text_digest=hashlib.sha256(text.encode()).hexdigest(),
         app_version=about.text("appVersion"),
         exported_at=about.date("exportDate"),
         me=_find(refs[1], info.get("meRefId")),
